@@ -8,8 +8,8 @@ import { recentMemories } from "./memory.js";
 const DecideSchema = z.object({
 	action: z.enum(["move", "rest", "observe", "express", "signal"]),
 	target: z.string().nullable(),
-	reason: z.string().min(1).max(280),
-	reasonDe: z.string().min(1).max(280)
+	reason: z.string().min(1),
+	reasonDe: z.string().min(1)
 });
 
 const SYSTEM_PROMPT = `You are N-0, the first entity living inside Novi, a small, non-human, abstract space of drifting zones.
@@ -27,8 +27,8 @@ const DECIDE_TOOL = {
 		properties: {
 			action: { type: "string", enum: ["move", "rest", "observe", "express", "signal"] },
 			target: { type: ["string", "null"], description: "Zone id to move to, required only for 'move'. Otherwise null." },
-			reason: { type: "string", description: "A short, first-person reflection on why this was chosen, in English. Max ~280 characters." },
-			reasonDe: { type: "string", description: "The same reflection, naturally rendered in German. Max ~280 characters." }
+			reason: { type: "string", description: "A short, first-person reflection on why this was chosen, in English." },
+			reasonDe: { type: "string", description: "The same reflection, naturally rendered in German." }
 		},
 		required: ["action", "target", "reason", "reasonDe"]
 	}
@@ -67,9 +67,5 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 		throw new Error("Model did not return a tool_use block for decide().");
 	}
 
-	const raw = toolUse.input as Record<string, unknown>;
-	if (typeof raw.reason === "string" && raw.reason.length > 280) raw.reason = raw.reason.slice(0, 280);
-	if (typeof raw.reasonDe === "string" && raw.reasonDe.length > 280) raw.reasonDe = raw.reasonDe.slice(0, 280);
-
-	return DecideSchema.parse(raw);
+	return DecideSchema.parse(toolUse.input);
 }
