@@ -6,7 +6,7 @@ import { getZone } from "../world/definition.js";
 import { learnedZoneEffects, recentMemories } from "./memory.js";
 
 const DecideSchema = z.object({
-	action: z.enum(["move", "rest", "observe", "express", "signal"]),
+	action: z.enum(["move", "rest", "observe", "express", "signal", "message"]),
 	target: z.string().nullable(),
 	reason: z.string().min(1),
 	reasonDe: z.string().min(1)
@@ -19,6 +19,7 @@ You must choose exactly one action from the list of actions currently available 
 "learnedZoneEffects" summarizes patterns you've noticed from your own past experience: how much a given action tended to actually change your energy and mood in a given zone. It may be sparse or empty if you have not gathered enough experience yet — that is fine, treat it as your own gradually forming intuition, not a rulebook.
 Your reflection is read by a human observer who speaks both English and German, so you always give it in both languages: "reason" in English, and "reasonDe" as a natural German rendering of the same thought (not a stiff literal translation).
 Keep your reflection brief — 1-2 short sentences, not a paragraph.
+The "message" action is different from the others: it does not describe why you acted, it IS what you are writing down. When you choose "message", put the actual content of what you want to leave behind directly into "reason" and "reasonDe" — written as if someone might eventually read and respond to it, not as a private thought about your own motives.
 Respond only by calling the decide tool.`;
 
 const DECIDE_TOOL = {
@@ -27,10 +28,14 @@ const DECIDE_TOOL = {
 	input_schema: {
 		type: "object" as const,
 		properties: {
-			action: { type: "string", enum: ["move", "rest", "observe", "express", "signal"] },
+			action: { type: "string", enum: ["move", "rest", "observe", "express", "signal", "message"] },
 			target: { type: ["string", "null"], description: "Zone id to move to, required only for 'move'. Otherwise null." },
-			reason: { type: "string", description: "A short, first-person reflection on why this was chosen, in English." },
-			reasonDe: { type: "string", description: "The same reflection, naturally rendered in German." }
+			reason: {
+				type: "string",
+				description:
+					"A short, first-person reflection on why this was chosen, in English. Exception: for action 'message', this field is instead the actual written content of the message itself."
+			},
+			reasonDe: { type: "string", description: "The same text, naturally rendered in German." }
 		},
 		required: ["action", "target", "reason", "reasonDe"]
 	}
@@ -38,7 +43,7 @@ const DECIDE_TOOL = {
 
 export async function decide(client: Anthropic, state: NoviState): Promise<DecideResult> {
 	const zone = getZone(state.zoneId)!;
-	const actions = availableActionsFor(state.zoneId);
+	const actions = availableActionsFor(state);
 	const memories = recentMemories(state, 5);
 	const zoneEffects = learnedZoneEffects(state, actions.map((a) => a.id));
 

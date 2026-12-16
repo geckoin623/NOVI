@@ -1,4 +1,4 @@
-import type { NoviState } from "./types";
+import type { MemoryEntry, NoviState } from "./types";
 
 const ENGINE_URL = import.meta.env.VITE_ENGINE_URL ?? "http://localhost:4310";
 
@@ -30,4 +30,19 @@ export async function setTickInterval(seconds: number): Promise<number> {
 	}
 	const data = (await res.json()) as { tickIntervalSeconds: number };
 	return data.tickIntervalSeconds;
+}
+
+export async function fetchOlderFeed(beforeTick: number, limit = 30): Promise<{ entries: MemoryEntry[]; hasMore: boolean }> {
+	const res = await fetch(`${ENGINE_URL}/feed?before=${beforeTick}&limit=${limit}`);
+	if (!res.ok) {
+		throw new Error(`Engine responded with ${res.status}`);
+	}
+	return res.json() as Promise<{ entries: MemoryEntry[]; hasMore: boolean }>;
+}
+
+export async function deleteMessage(id: string): Promise<void> {
+	const res = await fetch(`${ENGINE_URL}/messages/${encodeURIComponent(id)}`, { method: "DELETE" });
+	if (!res.ok) {
+		throw new Error(`Engine responded with ${res.status}`);
+	}
 }

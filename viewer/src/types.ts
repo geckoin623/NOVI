@@ -28,6 +28,14 @@ export interface PersonalityNote {
 	createdAtTick: number;
 }
 
+export interface Message {
+	id: string;
+	tick: number;
+	timestamp: string;
+	text: string;
+	textDe: string;
+}
+
 export interface NoviState {
 	name: string;
 	tick: number;
@@ -40,4 +48,5 @@ export interface NoviState {
 	longTermMemory: LongTermMemory[];
 	personality: PersonalityNote[];
 	lastSleepAtTick: number;
+	messages: Message[];
 }

@@ -7,6 +7,7 @@ import { addShortTermMemory, promoteToLongTerm } from "./mind/memory.js";
 import { decide } from "./mind/decide.js";
 import { sleep as dream } from "./mind/sleep.js";
 import { saveState } from "./persistence/store.js";
+import { appendFeedLog } from "./persistence/feedLog.js";
 
 export interface SchedulerOptions {
 	tickIntervalSeconds: number;
@@ -89,6 +90,14 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 	};
 	state.shortTermMemory = addShortTermMemory(state.shortTermMemory, entry);
 	state.lastTickAt = entry.timestamp;
+	appendFeedLog(entry);
+
+	if (decision.action === "message" && resolved.valid) {
+		state.messages = [
+			...state.messages,
+			{ id: String(state.tick), tick: state.tick, timestamp: entry.timestamp, text: decision.reason, textDe: decision.reasonDe }
+		];
+	}
 
 	console.log(`[novi] tick ${state.tick} @ ${state.zoneId} :: ${decision.action}${decision.target ? ` -> ${decision.target}` : ""} :: "${decision.reason}"`);
 

@@ -7,7 +7,7 @@ export interface Feelings {
 	energy: number; // -1..1
 }
 
-export type ActionId = "move" | "rest" | "observe" | "express" | "signal";
+export type ActionId = "move" | "rest" | "observe" | "express" | "signal" | "message";
 
 export interface ActionDefinition {
 	id: ActionId;
@@ -17,6 +17,7 @@ export interface ActionDefinition {
 	descriptionDe: string;
 	requiresTarget: "zone" | null;
 	bestZoneId: string | null; // zone where this action is most effective
+	availableOnlyInZoneId: string | null; // zone this action is restricted to, if any
 }
 
 export interface ZoneDefinition {
@@ -58,6 +59,14 @@ export interface PersonalityNote {
 	createdAtTick: number;
 }
 
+export interface Message {
+	id: string;
+	tick: number;
+	timestamp: string;
+	text: string;
+	textDe: string;
+}
+
 export interface NoviState {
 	name: string;
 	tick: number;
@@ -71,6 +80,7 @@ export interface NoviState {
 	personality: PersonalityNote[];
 	lastSleepAtTick: number;
 	zoneTraces: Record<string, number>;
+	messages: Message[];
 }
 
 export interface DecideResult {

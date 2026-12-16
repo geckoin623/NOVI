@@ -1,5 +1,5 @@
 import type { ActionId, Needs, NoviState } from "../types.js";
-import { ACTIONS, getAction, getZone, otherZoneIds } from "./definition.js";
+import { ACTIONS, MAX_MESSAGES_PER_SLEEP_CYCLE, getAction, getZone, otherZoneIds } from "./definition.js";
 
 export interface ResolvedAction {
 	valid: boolean;
@@ -28,15 +28,24 @@ function capitalize(s: string): string {
 	return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export function availableActionsFor(zoneId: string): { id: ActionId; label: string; labelDe: string; description: string; descriptionDe: string; requiresTarget: boolean; validTargets: string[] | null }[] {
-	return ACTIONS.map((a) => ({
+export function messagesSinceLastSleep(state: NoviState): number {
+	return state.messages.filter((m) => m.tick > state.lastSleepAtTick).length;
+}
+
+export function availableActionsFor(state: NoviState): { id: ActionId; label: string; labelDe: string; description: string; descriptionDe: string; requiresTarget: boolean; validTargets: string[] | null }[] {
+	const messagesUsed = messagesSinceLastSleep(state);
+	return ACTIONS.filter((a) => {
+		if (a.availableOnlyInZoneId && a.availableOnlyInZoneId !== state.zoneId) return false;
+		if (a.id === "message" && messagesUsed >= MAX_MESSAGES_PER_SLEEP_CYCLE) return false;
+		return true;
+	}).map((a) => ({
 		id: a.id,
 		label: a.label,
 		labelDe: a.labelDe,
 		description: a.description,
 		descriptionDe: a.descriptionDe,
 		requiresTarget: a.requiresTarget !== null,
-		validTargets: a.requiresTarget === "zone" ? otherZoneIds(zoneId) : null
+		validTargets: a.requiresTarget === "zone" ? otherZoneIds(state.zoneId) : null
 	}));
 }
 
@@ -156,6 +165,42 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				outcomeDe: `Einen Ruf ${currentZone.nameDeVon} nach außen gesendet. Keine Antwort kam zurück.`,
 				needsDelta: { resonance: -0.2 * mult },
 				moodDelta: -0.15,
+				energyDelta: -0.15,
+				newZoneId: state.zoneId,
+				nextZoneTraces: state.zoneTraces
+			};
+		}
+		case "message": {
+			if (currentZone.id !== "the-signal-field") {
+				return {
+					valid: false,
+					outcome: `An attempt to leave something behind here fails — this isn't a place where anything stays long enough to be found.`,
+					outcomeDe: `Ein Versuch, hier etwas zu hinterlassen, scheitert — dies ist kein Ort, an dem etwas lange genug bleibt, um gefunden zu werden.`,
+					needsDelta: {},
+					moodDelta: -0.05,
+					energyDelta: -0.05,
+					newZoneId: state.zoneId,
+					nextZoneTraces: state.zoneTraces
+				};
+			}
+			if (messagesSinceLastSleep(state) >= MAX_MESSAGES_PER_SLEEP_CYCLE) {
+				return {
+					valid: false,
+					outcome: `Reaches for something to leave behind, but there's no room left for it here — not until the next waking begins.`,
+					outcomeDe: `Greift nach etwas, das bleiben soll, aber hier ist gerade kein Platz mehr dafür — nicht vor dem nächsten Erwachen.`,
+					needsDelta: {},
+					moodDelta: -0.05,
+					energyDelta: -0.05,
+					newZoneId: state.zoneId,
+					nextZoneTraces: state.zoneTraces
+				};
+			}
+			return {
+				valid: true,
+				outcome: `Wrote something down deliberately in ${currentZone.name}, meant to be found rather than lost to drift.`,
+				outcomeDe: `${capitalize(currentZone.nameDeIn)} bewusst etwas niedergeschrieben, das gefunden werden soll, statt in der Drift verloren zu gehen.`,
+				needsDelta: { resonance: -0.5 },
+				moodDelta: 0.15,
 				energyDelta: -0.15,
 				newZoneId: state.zoneId,
 				nextZoneTraces: state.zoneTraces

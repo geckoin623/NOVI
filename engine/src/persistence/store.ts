@@ -15,6 +15,9 @@ export function loadOrCreateState(): NoviState {
 		if (!parsed.zoneTraces) {
 			parsed.zoneTraces = {};
 		}
+		if (!parsed.messages) {
+			parsed.messages = [];
+		}
 		return parsed;
 	}
 
@@ -30,7 +33,8 @@ export function loadOrCreateState(): NoviState {
 		longTermMemory: [],
 		personality: [],
 		lastSleepAtTick: 0,
-		zoneTraces: {}
+		zoneTraces: {},
+		messages: []
 	};
 
 	saveState(initial);

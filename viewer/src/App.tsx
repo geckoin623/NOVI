@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { fetchState, fetchTickInterval, setTickInterval } from "./api";
-import type { NoviState } from "./types";
+import { deleteMessage, fetchOlderFeed, fetchState, fetchTickInterval, setTickInterval } from "./api";
+import type { MemoryEntry, NoviState } from "./types";
 import { WorldView } from "./WorldView";
 
 const POLL_INTERVAL_MS = 5000;
@@ -14,8 +14,8 @@ const NEED_LABELS: Record<Lang, Record<string, string>> = {
 };
 
 const ACTION_LABELS: Record<Lang, Record<string, string>> = {
-	en: { move: "move", rest: "rest", observe: "observe", express: "express", signal: "signal" },
-	de: { move: "wandern", rest: "ruhen", observe: "beobachten", express: "ausdrücken", signal: "rufen" }
+	en: { move: "move", rest: "rest", observe: "observe", express: "express", signal: "signal", message: "message" },
+	de: { move: "wandern", rest: "ruhen", observe: "beobachten", express: "ausdrücken", signal: "rufen", message: "Botschaft hinterlassen" }
 };
 
 const ZONE_NAMES: Record<Lang, Record<string, string>> = {
@@ -36,7 +36,13 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		longTerm: "Long-term memory",
 		noLongTerm: "Nothing consolidated yet.",
 		personality: "Personality",
-		noPersonality: "No discernible patterns yet."
+		noPersonality: "No discernible patterns yet.",
+		messages: "Messages",
+		noMessages: "No messages yet.",
+		deleteMessage: "Delete",
+		loadOlder: "Load older",
+		loadingOlder: "Loading…",
+		noOlder: "This is the first entry."
 	},
 	de: {
 		engineUnreachable: "Engine nicht erreichbar. Läuft `npm run dev` in engine/?",
@@ -50,7 +56,13 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		longTerm: "Langzeitgedächtnis",
 		noLongTerm: "Noch nichts verfestigt.",
 		personality: "Persönlichkeit",
-		noPersonality: "Noch keine erkennbaren Muster."
+		noPersonality: "Noch keine erkennbaren Muster.",
+		messages: "Botschaften",
+		noMessages: "Noch keine Botschaften.",
+		deleteMessage: "Löschen",
+		loadOlder: "Ältere laden",
+		loadingOlder: "Lädt…",
+		noOlder: "Das ist der erste Eintrag."
 	}
 };
 
@@ -90,6 +102,10 @@ function App() {
 	const [error, setError] = useState<string | null>(null);
 	const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_STORAGE_KEY) as Lang) ?? "de");
 	const [tickSeconds, setTickSeconds] = useState<number | null>(null);
+	const [olderFeed, setOlderFeed] = useState<MemoryEntry[]>([]);
+	const [hasMoreOlder, setHasMoreOlder] = useState(true);
+	const [loadingOlder, setLoadingOlder] = useState(false);
+	const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
 
 	useEffect(() => {
 		localStorage.setItem(LANG_STORAGE_KEY, lang);
@@ -176,6 +192,34 @@ function App() {
 	const feed = [...state.shortTermMemory].slice(-15).reverse();
 	const zoneName = (zoneId: string) => ZONE_NAMES[lang][zoneId] ?? zoneId;
 	const actionLabel = (action: string) => ACTION_LABELS[lang][action] ?? action;
+	const fullFeed = [...feed, ...olderFeed];
+
+	const handleLoadOlder = async () => {
+		const oldestShown = fullFeed[fullFeed.length - 1]?.tick;
+		if (oldestShown == null || loadingOlder) return;
+		setLoadingOlder(true);
+		try {
+			const { entries, hasMore } = await fetchOlderFeed(oldestShown);
+			setOlderFeed((prev) => [...prev, ...entries.slice().reverse()]);
+			setHasMoreOlder(hasMore);
+		} catch {
+			// engine unreachable; leave the button so the user can retry
+		} finally {
+			setLoadingOlder(false);
+		}
+	};
+
+	const handleDeleteMessage = async (id: string) => {
+		setDeletingMessageId(id);
+		try {
+			await deleteMessage(id);
+			setState((prev) => (prev ? { ...prev, messages: prev.messages.filter((m) => m.id !== id) } : prev));
+		} catch {
+			// engine unreachable; message stays, user can retry
+		} finally {
+			setDeletingMessageId(null);
+		}
+	};
 
 	return (
 		<div className="layout">
@@ -224,7 +268,7 @@ function App() {
 			<section className="panel">
 				<h2>{t.feed}</h2>
 				<ul className="feed">
-					{feed.map((entry) => (
+					{fullFeed.map((entry) => (
 						<li key={entry.tick}>
 							<span className="feed-tick">#{entry.tick}</span>{" "}
 							<span className="feed-action">
@@ -244,7 +288,32 @@ function App() {
 							)}
 						</li>
 					))}
-					{feed.length === 0 && <li className="status-message">{t.noMemories}</li>}
+					{fullFeed.length === 0 && <li className="status-message">{t.noMemories}</li>}
+				</ul>
+				{fullFeed.length > 0 &&
+					(hasMoreOlder ? (
+						<button className="load-older" onClick={() => void handleLoadOlder()} disabled={loadingOlder}>
+							{loadingOlder ? t.loadingOlder : t.loadOlder}
+						</button>
+					) : (
+						<p className="status-message">{t.noOlder}</p>
+					))}
+			</section>
+
+			<section className="panel">
+				<h2>{t.messages}</h2>
+				<ul className="longterm">
+					{[...state.messages]
+						.sort((a, b) => b.tick - a.tick)
+						.map((m) => (
+							<li key={m.id} className="message-entry">
+								<p>{lang === "de" ? m.textDe : m.text}</p>
+								<button className="delete-message" onClick={() => void handleDeleteMessage(m.id)} disabled={deletingMessageId === m.id}>
+									{t.deleteMessage}
+								</button>
+							</li>
+						))}
+					{state.messages.length === 0 && <li className="status-message">{t.noMessages}</li>}
 				</ul>
 			</section>
 

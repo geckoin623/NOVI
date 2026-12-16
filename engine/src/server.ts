@@ -1,6 +1,8 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { NoviState } from "./types.js";
 import type { SchedulerController } from "./scheduler.js";
+import { readFeedLog } from "./persistence/feedLog.js";
+import { saveState } from "./persistence/store.js";
 
 function readBody(req: IncomingMessage): Promise<string> {
 	return new Promise((resolve, reject) => {
@@ -14,7 +16,7 @@ function readBody(req: IncomingMessage): Promise<string> {
 export function startServer(getState: () => NoviState, port: number, scheduler: SchedulerController) {
 	const server = createServer((req, res) => {
 		res.setHeader("Access-Control-Allow-Origin", "*");
-		res.setHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+		res.setHeader("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
 		res.setHeader("Access-Control-Allow-Headers", "Content-Type");
 
 		if (req.method === "OPTIONS") {
@@ -26,6 +28,27 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 		if (req.url === "/state" && req.method === "GET") {
 			res.setHeader("Content-Type", "application/json");
 			res.end(JSON.stringify(getState()));
+			return;
+		}
+
+		if (req.url?.startsWith("/feed") && req.method === "GET") {
+			const url = new URL(req.url, "http://localhost");
+			const beforeParam = url.searchParams.get("before");
+			const limitParam = url.searchParams.get("limit");
+			const before = beforeParam ? Number(beforeParam) : null;
+			const limit = limitParam ? Number(limitParam) : 30;
+			res.setHeader("Content-Type", "application/json");
+			res.end(JSON.stringify(readFeedLog(before, limit)));
+			return;
+		}
+
+		if (req.url?.startsWith("/messages/") && req.method === "DELETE") {
+			const id = decodeURIComponent(req.url.slice("/messages/".length));
+			const state = getState();
+			state.messages = state.messages.filter((m) => m.id !== id);
+			saveState(state);
+			res.statusCode = 204;
+			res.end();
 			return;
 		}
 

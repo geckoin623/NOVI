@@ -33,6 +33,9 @@ export const ZONES: ZoneDefinition[] = [
 	}
 ];
 
+// How many "message" actions N-0 may resolve within a single sleep cycle (reset at each sleep).
+export const MAX_MESSAGES_PER_SLEEP_CYCLE = 3;
+
 export const ACTIONS: ActionDefinition[] = [
 	{
 		id: "move",
@@ -41,7 +44,8 @@ export const ACTIONS: ActionDefinition[] = [
 		description: "Drift toward another zone.",
 		descriptionDe: "Zu einer anderen Zone wandern.",
 		requiresTarget: "zone",
-		bestZoneId: null
+		bestZoneId: null,
+		availableOnlyInZoneId: null
 	},
 	{
 		id: "rest",
@@ -50,7 +54,8 @@ export const ACTIONS: ActionDefinition[] = [
 		description: "Let momentum fall to zero and recover.",
 		descriptionDe: "Die Bewegung auf null abklingen lassen und sich erholen.",
 		requiresTarget: null,
-		bestZoneId: "the-drift"
+		bestZoneId: "the-drift",
+		availableOnlyInZoneId: null
 	},
 	{
 		id: "observe",
@@ -59,7 +64,8 @@ export const ACTIONS: ActionDefinition[] = [
 		description: "Attend closely to the zone's patterns.",
 		descriptionDe: "Die Muster der Zone genau wahrnehmen.",
 		requiresTarget: null,
-		bestZoneId: "the-signal-field"
+		bestZoneId: "the-signal-field",
+		availableOnlyInZoneId: null
 	},
 	{
 		id: "express",
@@ -68,7 +74,8 @@ export const ACTIONS: ActionDefinition[] = [
 		description: "Push an internal pattern outward, leaving a trace in the zone.",
 		descriptionDe: "Ein inneres Muster nach außen drängen und eine Spur in der Zone hinterlassen.",
 		requiresTarget: null,
-		bestZoneId: "the-hollow"
+		bestZoneId: "the-hollow",
+		availableOnlyInZoneId: null
 	},
 	{
 		id: "signal",
@@ -77,7 +84,20 @@ export const ACTIONS: ActionDefinition[] = [
 		description: "Send a call outward, in case something is listening.",
 		descriptionDe: "Einen Ruf nach außen senden, falls etwas zuhört.",
 		requiresTarget: null,
-		bestZoneId: "the-hollow"
+		bestZoneId: "the-hollow",
+		availableOnlyInZoneId: null
+	},
+	{
+		id: "message",
+		label: "message",
+		labelDe: "Botschaft hinterlassen",
+		description:
+			"Write something down deliberately in the Signal Field, meant to be found and read — not a call into the void, but a trace aimed at being received. Only possible here, and only a few times before the next sleep.",
+		descriptionDe:
+			"Im Signalfeld bewusst etwas niederschreiben, das gefunden und gelesen werden soll — kein Ruf ins Leere, sondern eine Spur, die ankommen soll. Nur hier möglich, und nur wenige Male vor dem nächsten Schlaf.",
+		requiresTarget: null,
+		bestZoneId: "the-signal-field",
+		availableOnlyInZoneId: "the-signal-field"
 	}
 ];
 
