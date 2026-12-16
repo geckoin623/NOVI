@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type { NoviState } from "../types.js";
 import { initialNeeds } from "../mind/needs.js";
 import { initialFeelings } from "../mind/feelings.js";
+import { initialPersonalityTraits } from "../mind/personality.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const STATE_PATH = join(__dirname, "..", "..", "..", "data", "state.json");
@@ -30,6 +31,16 @@ export function loadOrCreateState(): NoviState {
 		if (typeof parsed.sleepUntil === "undefined") {
 			parsed.sleepUntil = null;
 		}
+		if (!parsed.personalityTraits) {
+			parsed.personalityTraits = initialPersonalityTraits();
+		}
+		if (Array.isArray(parsed.longTermMemory)) {
+			for (const m of parsed.longTermMemory) {
+				if (typeof m.timestamp !== "string") {
+					m.timestamp = parsed.createdAt;
+				}
+			}
+		}
 		return parsed;
 	}
 
@@ -41,6 +52,7 @@ export function loadOrCreateState(): NoviState {
 		zoneId: "the-drift",
 		needs: initialNeeds(),
 		feelings: initialFeelings(),
+		personalityTraits: initialPersonalityTraits(),
 		shortTermMemory: [],
 		longTermMemory: [],
 		personality: [],

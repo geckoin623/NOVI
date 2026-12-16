@@ -2,6 +2,10 @@ export type NeedKey = "rest" | "drift" | "expression" | "resonance";
 
 export type Needs = Record<NeedKey, number>;
 
+export type PersonalityTraitKey = "curiosity" | "calm" | "expressiveness" | "sociability";
+
+export type PersonalityTraits = Record<PersonalityTraitKey, number>;
+
 export interface Feelings {
 	mood: number; // -1..1
 	energy: number; // -1..1
@@ -51,6 +55,7 @@ export interface LongTermMemory {
 	summaryDe: string;
 	weight: number;
 	createdAtTick: number;
+	timestamp: string;
 }
 
 export interface PersonalityNote {
@@ -82,6 +87,7 @@ export interface NoviState {
 	zoneId: string;
 	needs: Needs;
 	feelings: Feelings;
+	personalityTraits: PersonalityTraits;
 	shortTermMemory: MemoryEntry[];
 	longTermMemory: LongTermMemory[];
 	personality: PersonalityNote[];

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { deleteMessage, fetchOlderFeed, fetchSleepDuration, fetchState, fetchTickInterval, setSleepDuration, setTickInterval } from "./api";
-import type { MemoryEntry, NoviState } from "./types";
+import { deleteMessage, fetchOlderFeed, fetchState, fetchTickInterval, setTickInterval, wakeUp } from "./api";
+import type { LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey } from "./types";
 import { WorldView } from "./WorldView";
 
 const POLL_INTERVAL_MS = 5000;
@@ -12,6 +12,11 @@ type Lang = "de" | "en";
 const NEED_LABELS: Record<Lang, Record<string, string>> = {
 	en: { rest: "rest", drift: "drift", expression: "expression", resonance: "resonance" },
 	de: { rest: "Ruhe", drift: "Bewegung", expression: "Ausdruck", resonance: "Resonanz" }
+};
+
+const TRAIT_LABELS: Record<Lang, Record<PersonalityTraitKey, string>> = {
+	en: { curiosity: "curiosity", calm: "calm", expressiveness: "expressiveness", sociability: "sociability" },
+	de: { curiosity: "Neugier", calm: "Gelassenheit", expressiveness: "Ausdruckskraft", sociability: "Geselligkeit" }
 };
 
 const ACTION_LABELS: Record<Lang, Record<string, string>> = {
@@ -32,13 +37,16 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		energy: "energy",
 		needs: "Needs",
 		speed: "Tick speed",
-		sleepDuration: "Sleep duration",
 		sleeping: "N-0 is asleep",
 		wakesIn: "wakes in",
+		wakeUp: "Wake up",
 		feed: "Feed",
 		noMemories: "No memories yet.",
 		longTerm: "Long-term memory",
 		noLongTerm: "Nothing consolidated yet.",
+		newerDay: "Newer",
+		olderDay: "Older",
+		dayOf: "Day",
 		personality: "Personality",
 		noPersonality: "No discernible patterns yet.",
 		messages: "Messages",
@@ -57,13 +65,16 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		energy: "Energie",
 		needs: "Bedürfnisse",
 		speed: "Tick-Tempo",
-		sleepDuration: "Schlafdauer",
 		sleeping: "N-0 schläft gerade",
 		wakesIn: "erwacht in",
+		wakeUp: "Aufwecken",
 		feed: "Feed",
 		noMemories: "Noch keine Erinnerungen.",
 		longTerm: "Langzeitgedächtnis",
 		noLongTerm: "Noch nichts verfestigt.",
+		newerDay: "Neuere",
+		olderDay: "Ältere",
+		dayOf: "Tag",
 		personality: "Persönlichkeit",
 		noPersonality: "Noch keine erkennbaren Muster.",
 		messages: "Botschaften",
@@ -76,6 +87,32 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		allActions: "Alle Aktionen"
 	}
 };
+
+interface LongTermDay {
+	date: Date;
+	entries: LongTermMemory[];
+}
+
+// Groups by calendar day, newest day first; entries within a day stay newest first too.
+function groupLongTermByDay(entries: LongTermMemory[]): LongTermDay[] {
+	const byDay = new Map<string, LongTermDay>();
+	for (const entry of entries) {
+		const date = new Date(entry.timestamp);
+		const key = date.toDateString();
+		const existing = byDay.get(key);
+		if (existing) {
+			existing.entries.push(entry);
+		} else {
+			byDay.set(key, { date, entries: [entry] });
+		}
+	}
+	const days = [...byDay.values()];
+	days.sort((a, b) => b.date.getTime() - a.date.getTime());
+	for (const day of days) {
+		day.entries.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+	}
+	return days;
+}
 
 function Bar({ label, value }: { label: string; value: number }) {
 	return (
@@ -113,7 +150,6 @@ function App() {
 	const [error, setError] = useState<string | null>(null);
 	const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_STORAGE_KEY) as Lang) ?? "de");
 	const [tickSeconds, setTickSeconds] = useState<number | null>(null);
-	const [sleepMinutes, setSleepMinutes] = useState<number | null>(null);
 	const [now, setNow] = useState(() => Date.now());
 	const [archivedPages, setArchivedPages] = useState<MemoryEntry[][]>([]);
 	const [pageIndex, setPageIndex] = useState(0);
@@ -121,6 +157,8 @@ function App() {
 	const [loadingPage, setLoadingPage] = useState(false);
 	const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
 	const [actionFilter, setActionFilter] = useState<string>("");
+	const [wakingUp, setWakingUp] = useState(false);
+	const [longTermDayIndex, setLongTermDayIndex] = useState(0);
 
 	useEffect(() => {
 		localStorage.setItem(LANG_STORAGE_KEY, lang);
@@ -131,11 +169,6 @@ function App() {
 		fetchTickInterval()
 			.then((seconds) => {
 				if (!cancelled) setTickSeconds(seconds);
-			})
-			.catch(() => {});
-		fetchSleepDuration()
-			.then((minutes) => {
-				if (!cancelled) setSleepMinutes(minutes);
 			})
 			.catch(() => {});
 		return () => {
@@ -158,13 +191,15 @@ function App() {
 		}
 	};
 
-	const handleSleepDurationCommit = async (minutes: number) => {
-		setSleepMinutes(minutes);
+	const handleWakeUp = async () => {
+		setWakingUp(true);
 		try {
-			const confirmed = await setSleepDuration(minutes);
-			setSleepMinutes(confirmed);
+			await wakeUp();
+			setState((prev) => (prev ? { ...prev, isAsleep: false, sleepUntil: null } : prev));
 		} catch {
-			// engine unreachable; local polling will surface the error state
+			// engine unreachable; sleeping banner stays, user can retry
+		} finally {
+			setWakingUp(false);
 		}
 	};
 
@@ -224,6 +259,10 @@ function App() {
 		);
 	}
 
+	const longTermDays = groupLongTermByDay(state.longTermMemory);
+	const clampedDayIndex = Math.min(longTermDayIndex, Math.max(0, longTermDays.length - 1));
+	const currentLongTermDay = longTermDays[clampedDayIndex];
+
 	const filteredLive = actionFilter ? state.shortTermMemory.filter((e) => e.action === actionFilter) : state.shortTermMemory;
 	const livePage = [...filteredLive].slice(-FEED_PAGE_SIZE).reverse();
 	const currentFeedPage = pageIndex === 0 ? livePage : (archivedPages[pageIndex - 1] ?? []);
@@ -265,6 +304,9 @@ function App() {
 		}
 	};
 
+	const handleNewerDay = () => setLongTermDayIndex((i) => Math.max(0, i - 1));
+	const handleOlderDay = () => setLongTermDayIndex((i) => Math.min(longTermDays.length - 1, i + 1));
+
 	const handleFilterChange = (action: string) => {
 		setActionFilter(action);
 		setArchivedPages([]);
@@ -294,7 +336,10 @@ function App() {
 				</p>
 				{state.isAsleep && (
 					<p className="sleeping-banner">
-						🌙 {t.sleeping} — {t.wakesIn} {sleepRemainingLabel}
+						🌙 {t.sleeping} — {t.wakesIn} {sleepRemainingLabel}{" "}
+						<button className="wake-up" onClick={() => void handleWakeUp()} disabled={wakingUp}>
+							{t.wakeUp}
+						</button>
 					</p>
 				)}
 				<BipolarBar label={t.mood} value={state.feelings.mood} variant="mood" />
@@ -319,22 +364,6 @@ function App() {
 				</span>
 			</div>
 
-			<div className="speed-control">
-				<span className="stat-label">{t.sleepDuration}</span>
-				<input
-					type="range"
-					min={1}
-					max={240}
-					step={1}
-					value={sleepMinutes ?? 60}
-					onChange={(e) => setSleepMinutes(Number(e.target.value))}
-					onMouseUp={(e) => void handleSleepDurationCommit(Number((e.target as HTMLInputElement).value))}
-					onTouchEnd={(e) => void handleSleepDurationCommit(Number((e.target as HTMLInputElement).value))}
-					onKeyUp={(e) => void handleSleepDurationCommit(Number((e.target as HTMLInputElement).value))}
-				/>
-				<span className="stat-value">{sleepMinutes == null ? "…" : `${sleepMinutes}min`}</span>
-			</div>
-
 			<WorldView
 				zoneId={state.zoneId}
 				mood={state.feelings.mood}
@@ -356,7 +385,13 @@ function App() {
 						.sort((a, b) => b.tick - a.tick)
 						.map((m) => (
 							<li key={m.id} className="message-entry">
-								<p>{lang === "de" ? m.textDe : m.text}</p>
+								<div>
+									<p className="feed-stats">
+										<span className="feed-tick">#{m.tick}</span>{" "}
+										<span className="feed-time">{new Date(m.timestamp).toLocaleString(lang === "de" ? "de-DE" : "en-US", { dateStyle: "short", timeStyle: "short" })}</span>
+									</p>
+									<p>{lang === "de" ? m.textDe : m.text}</p>
+								</div>
 								<button className="delete-message" onClick={() => void handleDeleteMessage(m.id)} disabled={deletingMessageId === m.id}>
 									{t.deleteMessage}
 								</button>
@@ -415,16 +450,37 @@ function App() {
 
 			<section className="panel">
 				<h2>{t.longTerm}</h2>
+				{currentLongTermDay && (
+					<p className="day-card-label">
+						{currentLongTermDay.date.toLocaleDateString(lang === "de" ? "de-DE" : "en-US", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })}
+					</p>
+				)}
 				<ul className="longterm">
-					{state.longTermMemory.map((m, i) => (
+					{(currentLongTermDay?.entries ?? []).map((m, i) => (
 						<li key={i}>{lang === "de" ? m.summaryDe : m.summary}</li>
 					))}
-					{state.longTermMemory.length === 0 && <li className="status-message">{t.noLongTerm}</li>}
+					{longTermDays.length === 0 && <li className="status-message">{t.noLongTerm}</li>}
 				</ul>
+				{longTermDays.length > 1 && (
+					<div className="feed-pager">
+						<button onClick={handleNewerDay} disabled={clampedDayIndex === 0}>
+							← {t.newerDay}
+						</button>
+						<span className="feed-pager-label">
+							{t.dayOf} {clampedDayIndex + 1}/{longTermDays.length}
+						</span>
+						<button onClick={handleOlderDay} disabled={clampedDayIndex === longTermDays.length - 1}>
+							{t.olderDay} →
+						</button>
+					</div>
+				)}
 			</section>
 
 			<section className="panel">
 				<h2>{t.personality}</h2>
+				{Object.entries(state.personalityTraits).map(([key, value]) => (
+					<Bar key={key} label={TRAIT_LABELS[lang][key as PersonalityTraitKey] ?? key} value={value} />
+				))}
 				<ul className="longterm">
 					{state.personality.map((p, i) => (
 						<li key={i}>{lang === "de" ? p.noteDe : p.note}</li>

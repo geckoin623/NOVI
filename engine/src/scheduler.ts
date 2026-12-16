@@ -3,6 +3,7 @@ import type { MemoryEntry, NoviState } from "./types.js";
 import { resolveAction } from "./world/engine.js";
 import { riseOverTime, applyNeedsDelta } from "./mind/needs.js";
 import { applyFeelingsDelta } from "./mind/feelings.js";
+import { updatePersonalityTraits } from "./mind/personality.js";
 import { addPersonalityNote, addShortTermMemory, promoteToLongTerm } from "./mind/memory.js";
 import { decide } from "./mind/decide.js";
 import { sleep as dream } from "./mind/sleep.js";
@@ -21,6 +22,7 @@ export interface SchedulerController {
 	setTickIntervalSeconds: (seconds: number) => void;
 	getSleepDurationMinutes: () => number;
 	setSleepDurationMinutes: (minutes: number) => void;
+	wakeNow: () => void;
 }
 
 export const MIN_TICK_INTERVAL_SECONDS = 5;
@@ -71,6 +73,14 @@ export function startScheduler(state: NoviState, options: SchedulerOptions): Sch
 		getSleepDurationMinutes: () => sleepDurationMinutes,
 		setSleepDurationMinutes: (minutes: number) => {
 			sleepDurationMinutes = Math.min(MAX_SLEEP_DURATION_MINUTES, Math.max(MIN_SLEEP_DURATION_MINUTES, minutes));
+		},
+		wakeNow: () => {
+			if (!state.isAsleep) return;
+			state.isAsleep = false;
+			state.sleepUntil = null;
+			saveState(state);
+			console.log("[novi] woken up manually.");
+			void tick();
 		}
 	};
 }
@@ -119,6 +129,7 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 	state.feelings = applyFeelingsDelta(state.feelings, resolved.moodDelta, resolved.energyDelta);
 	state.zoneId = resolved.newZoneId;
 	state.zoneTraces = resolved.nextZoneTraces;
+	state.personalityTraits = updatePersonalityTraits(state.personalityTraits, decision.action);
 
 	// Speak: the model's reason + the world's outcome become one memory entry
 	const entry: MemoryEntry = {

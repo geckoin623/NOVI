@@ -32,26 +32,11 @@ export async function setTickInterval(seconds: number): Promise<number> {
 	return data.tickIntervalSeconds;
 }
 
-export async function fetchSleepDuration(): Promise<number> {
-	const res = await fetch(`${ENGINE_URL}/sleep-duration`);
+export async function wakeUp(): Promise<void> {
+	const res = await fetch(`${ENGINE_URL}/wake-up`, { method: "POST" });
 	if (!res.ok) {
 		throw new Error(`Engine responded with ${res.status}`);
 	}
-	const data = (await res.json()) as { sleepDurationMinutes: number };
-	return data.sleepDurationMinutes;
-}
-
-export async function setSleepDuration(minutes: number): Promise<number> {
-	const res = await fetch(`${ENGINE_URL}/sleep-duration`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ minutes })
-	});
-	if (!res.ok) {
-		throw new Error(`Engine responded with ${res.status}`);
-	}
-	const data = (await res.json()) as { sleepDurationMinutes: number };
-	return data.sleepDurationMinutes;
 }
 
 export async function fetchOlderFeed(

@@ -111,6 +111,13 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 			return;
 		}
 
+		if (req.url === "/wake-up" && req.method === "POST") {
+			scheduler.wakeNow();
+			res.statusCode = 204;
+			res.end();
+			return;
+		}
+
 		res.statusCode = 404;
 		res.end("not found");
 	});

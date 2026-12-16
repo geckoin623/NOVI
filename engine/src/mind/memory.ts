@@ -82,7 +82,8 @@ export function promoteToLongTerm(
 		summary,
 		summaryDe,
 		weight: 1,
-		createdAtTick
+		createdAtTick,
+		timestamp: new Date().toISOString()
 	}));
 
 	let combined = [...existing, ...added];
