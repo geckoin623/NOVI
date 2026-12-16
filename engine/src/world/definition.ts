@@ -36,6 +36,10 @@ export const ZONES: ZoneDefinition[] = [
 // How many "message" actions N-0 may resolve within a single sleep cycle (reset at each sleep).
 export const MAX_MESSAGES_PER_SLEEP_CYCLE = 3;
 
+// Personality notes accumulate across the whole lifetime and are re-sent on every decide()/sleep()
+// call, so this is capped the same way long-term memory is, keeping only the most recent ones.
+export const MAX_PERSONALITY_NOTES = 10;
+
 export const ACTIONS: ActionDefinition[] = [
 	{
 		id: "move",

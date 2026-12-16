@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { deleteMessage, fetchOlderFeed, fetchState, fetchTickInterval, setTickInterval } from "./api";
+import { deleteMessage, fetchOlderFeed, fetchSleepDuration, fetchState, fetchTickInterval, setSleepDuration, setTickInterval } from "./api";
 import type { MemoryEntry, NoviState } from "./types";
 import { WorldView } from "./WorldView";
 
@@ -32,6 +32,9 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		energy: "energy",
 		needs: "Needs",
 		speed: "Tick speed",
+		sleepDuration: "Sleep duration",
+		sleeping: "N-0 is asleep",
+		wakesIn: "wakes in",
 		feed: "Feed",
 		noMemories: "No memories yet.",
 		longTerm: "Long-term memory",
@@ -54,6 +57,9 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		energy: "Energie",
 		needs: "Bedürfnisse",
 		speed: "Tick-Tempo",
+		sleepDuration: "Schlafdauer",
+		sleeping: "N-0 schläft gerade",
+		wakesIn: "erwacht in",
 		feed: "Feed",
 		noMemories: "Noch keine Erinnerungen.",
 		longTerm: "Langzeitgedächtnis",
@@ -107,6 +113,8 @@ function App() {
 	const [error, setError] = useState<string | null>(null);
 	const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_STORAGE_KEY) as Lang) ?? "de");
 	const [tickSeconds, setTickSeconds] = useState<number | null>(null);
+	const [sleepMinutes, setSleepMinutes] = useState<number | null>(null);
+	const [now, setNow] = useState(() => Date.now());
 	const [archivedPages, setArchivedPages] = useState<MemoryEntry[][]>([]);
 	const [pageIndex, setPageIndex] = useState(0);
 	const [hasMoreOlder, setHasMoreOlder] = useState(true);
@@ -125,9 +133,19 @@ function App() {
 				if (!cancelled) setTickSeconds(seconds);
 			})
 			.catch(() => {});
+		fetchSleepDuration()
+			.then((minutes) => {
+				if (!cancelled) setSleepMinutes(minutes);
+			})
+			.catch(() => {});
 		return () => {
 			cancelled = true;
 		};
+	}, []);
+
+	useEffect(() => {
+		const id = setInterval(() => setNow(Date.now()), 1000);
+		return () => clearInterval(id);
 	}, []);
 
 	const handleSpeedCommit = async (seconds: number) => {
@@ -135,6 +153,16 @@ function App() {
 		try {
 			const confirmed = await setTickInterval(seconds);
 			setTickSeconds(confirmed);
+		} catch {
+			// engine unreachable; local polling will surface the error state
+		}
+	};
+
+	const handleSleepDurationCommit = async (minutes: number) => {
+		setSleepMinutes(minutes);
+		try {
+			const confirmed = await setSleepDuration(minutes);
+			setSleepMinutes(confirmed);
 		} catch {
 			// engine unreachable; local polling will surface the error state
 		}
@@ -202,6 +230,9 @@ function App() {
 	const zoneName = (zoneId: string) => ZONE_NAMES[lang][zoneId] ?? zoneId;
 	const actionLabel = (action: string) => ACTION_LABELS[lang][action] ?? action;
 
+	const sleepRemainingMs = state.isAsleep && state.sleepUntil ? Math.max(0, new Date(state.sleepUntil).getTime() - now) : 0;
+	const sleepRemainingLabel = `${Math.floor(sleepRemainingMs / 60000)}:${String(Math.floor((sleepRemainingMs % 60000) / 1000)).padStart(2, "0")}`;
+
 	const isOnLastFetchedPage = pageIndex === 0 ? archivedPages.length === 0 : pageIndex - 1 === archivedPages.length - 1;
 	const canGoOlder = currentFeedPage.length > 0 && !(isOnLastFetchedPage && !hasMoreOlder);
 
@@ -261,6 +292,11 @@ function App() {
 				<p className="subtitle">
 					tick {state.tick} · {zoneName(state.zoneId)}
 				</p>
+				{state.isAsleep && (
+					<p className="sleeping-banner">
+						🌙 {t.sleeping} — {t.wakesIn} {sleepRemainingLabel}
+					</p>
+				)}
 				<BipolarBar label={t.mood} value={state.feelings.mood} variant="mood" />
 				<BipolarBar label={t.energy} value={state.feelings.energy} variant="energy" />
 			</header>
@@ -281,6 +317,22 @@ function App() {
 				<span className="stat-value">
 					{tickSeconds == null ? "…" : tickSeconds < 60 ? `${tickSeconds}s` : `${(tickSeconds / 60).toFixed(tickSeconds % 60 === 0 ? 0 : 1)}min`}
 				</span>
+			</div>
+
+			<div className="speed-control">
+				<span className="stat-label">{t.sleepDuration}</span>
+				<input
+					type="range"
+					min={1}
+					max={240}
+					step={1}
+					value={sleepMinutes ?? 60}
+					onChange={(e) => setSleepMinutes(Number(e.target.value))}
+					onMouseUp={(e) => void handleSleepDurationCommit(Number((e.target as HTMLInputElement).value))}
+					onTouchEnd={(e) => void handleSleepDurationCommit(Number((e.target as HTMLInputElement).value))}
+					onKeyUp={(e) => void handleSleepDurationCommit(Number((e.target as HTMLInputElement).value))}
+				/>
+				<span className="stat-value">{sleepMinutes == null ? "…" : `${sleepMinutes}min`}</span>
 			</div>
 
 			<WorldView

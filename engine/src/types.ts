@@ -92,6 +92,9 @@ export interface NoviState {
 	// Counts only successfully written messages since the last sleep — unlike state.messages.length,
 	// this never decreases when a message is deleted, so the quota can't be refilled by deletion.
 	messagesWrittenSinceLastSleep: number;
+	// While asleep, the tick loop is paused entirely (no decide()/sleep() calls) until sleepUntil passes.
+	isAsleep: boolean;
+	sleepUntil: string | null;
 }
 
 export interface DecideResult {

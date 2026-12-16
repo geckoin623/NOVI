@@ -1,4 +1,5 @@
-import type { ActionId, LongTermMemory, MemoryEntry, NoviState } from "../types.js";
+import type { ActionId, LongTermMemory, MemoryEntry, NoviState, PersonalityNote } from "../types.js";
+import { MAX_PERSONALITY_NOTES } from "../world/definition.js";
 
 const MAX_SHORT_TERM = 200;
 const MAX_LONG_TERM = 24;
@@ -62,6 +63,14 @@ export function learnedZoneEffects(state: NoviState, relevantActions: ActionId[]
 	}
 
 	return insights;
+}
+
+export function addPersonalityNote(existing: PersonalityNote[], note: { note: string; noteDe: string }, createdAtTick: number): PersonalityNote[] {
+	const next = [...existing, { note: note.note, noteDe: note.noteDe, createdAtTick }];
+	if (next.length > MAX_PERSONALITY_NOTES) {
+		return next.slice(next.length - MAX_PERSONALITY_NOTES);
+	}
+	return next;
 }
 
 export function promoteToLongTerm(

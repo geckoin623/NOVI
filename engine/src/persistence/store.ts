@@ -24,6 +24,12 @@ export function loadOrCreateState(): NoviState {
 		if (typeof parsed.messagesWrittenSinceLastSleep !== "number") {
 			parsed.messagesWrittenSinceLastSleep = parsed.messages.filter((m) => m.tick > parsed.lastSleepAtTick).length;
 		}
+		if (typeof parsed.isAsleep !== "boolean") {
+			parsed.isAsleep = false;
+		}
+		if (typeof parsed.sleepUntil === "undefined") {
+			parsed.sleepUntil = null;
+		}
 		return parsed;
 	}
 
@@ -42,7 +48,9 @@ export function loadOrCreateState(): NoviState {
 		zoneTraces: {},
 		messages: [],
 		pendingAcknowledgements: [],
-		messagesWrittenSinceLastSleep: 0
+		messagesWrittenSinceLastSleep: 0,
+		isAsleep: false,
+		sleepUntil: null
 	};
 
 	saveState(initial);

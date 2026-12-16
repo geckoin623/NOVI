@@ -69,10 +69,12 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 		return { promotedSummaries: [], personalityNote: null };
 	}
 
+	// English-only: the model can render its own German summaries/notes, so there's no need to
+	// double the size of (what can be a few hundred entries of) today's memories with DE duplicates.
 	const payload = {
-		existingLongTermMemory: state.longTermMemory.map((m) => ({ summary: m.summary, summaryDe: m.summaryDe })),
-		existingPersonality: state.personality.map((p) => ({ note: p.note, noteDe: p.noteDe })),
-		dayMemories: dayMemories.map((m) => ({ action: m.action, outcome: m.outcome, outcomeDe: m.outcomeDe, reason: m.reason, reasonDe: m.reasonDe, moodDelta: m.moodDelta }))
+		existingLongTermMemory: state.longTermMemory.map((m) => m.summary),
+		existingPersonality: state.personality.map((p) => p.note),
+		dayMemories: dayMemories.map((m) => ({ action: m.action, outcome: m.outcome, reason: m.reason, moodDelta: m.moodDelta }))
 	};
 
 	const response = await client.messages.create({

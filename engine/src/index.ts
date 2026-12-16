@@ -12,6 +12,7 @@ if (!apiKey) {
 
 const tickIntervalSeconds = Number(process.env.TICK_INTERVAL_SECONDS ?? 20);
 const ticksPerSleep = Number(process.env.TICKS_PER_SLEEP ?? 200);
+const sleepDurationMinutes = Number(process.env.SLEEP_DURATION_MINUTES ?? 60);
 const port = Number(process.env.PORT ?? 4310);
 
 const client = new Anthropic({ apiKey });
@@ -20,5 +21,5 @@ seedFeedLogIfMissing(state);
 
 console.log(`[novi] ${state.name} resuming at tick ${state.tick} in ${state.zoneId}.`);
 
-const scheduler = startScheduler(state, { tickIntervalSeconds, ticksPerSleep, client });
+const scheduler = startScheduler(state, { tickIntervalSeconds, ticksPerSleep, sleepDurationMinutes, client });
 startServer(() => state, port, scheduler);

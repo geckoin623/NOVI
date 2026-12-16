@@ -3,7 +3,7 @@ import type { MemoryEntry, NoviState } from "./types.js";
 import { resolveAction } from "./world/engine.js";
 import { riseOverTime, applyNeedsDelta } from "./mind/needs.js";
 import { applyFeelingsDelta } from "./mind/feelings.js";
-import { addShortTermMemory, promoteToLongTerm } from "./mind/memory.js";
+import { addPersonalityNote, addShortTermMemory, promoteToLongTerm } from "./mind/memory.js";
 import { decide } from "./mind/decide.js";
 import { sleep as dream } from "./mind/sleep.js";
 import { saveState } from "./persistence/store.js";
@@ -12,25 +12,41 @@ import { appendFeedLog } from "./persistence/feedLog.js";
 export interface SchedulerOptions {
 	tickIntervalSeconds: number;
 	ticksPerSleep: number;
+	sleepDurationMinutes: number;
 	client: Anthropic;
 }
 
 export interface SchedulerController {
 	getTickIntervalSeconds: () => number;
 	setTickIntervalSeconds: (seconds: number) => void;
+	getSleepDurationMinutes: () => number;
+	setSleepDurationMinutes: (minutes: number) => void;
 }
 
 export const MIN_TICK_INTERVAL_SECONDS = 5;
 export const MAX_TICK_INTERVAL_SECONDS = 600;
+export const MIN_SLEEP_DURATION_MINUTES = 1;
+export const MAX_SLEEP_DURATION_MINUTES = 240;
 
 export function startScheduler(state: NoviState, options: SchedulerOptions): SchedulerController {
 	const { ticksPerSleep, client } = options;
 	let tickIntervalSeconds = options.tickIntervalSeconds;
+	let sleepDurationMinutes = options.sleepDurationMinutes;
 	let timer: NodeJS.Timeout;
 
 	const tick = async () => {
+		if (state.isAsleep) {
+			if (state.sleepUntil && Date.now() < new Date(state.sleepUntil).getTime()) {
+				return;
+			}
+			state.isAsleep = false;
+			state.sleepUntil = null;
+			saveState(state);
+			console.log("[novi] woke up from sleep.");
+		}
+
 		try {
-			await runTick(state, client, ticksPerSleep);
+			await runTick(state, client, ticksPerSleep, () => sleepDurationMinutes);
 		} catch (err) {
 			console.error("[novi] tick failed:", err);
 		}
@@ -51,11 +67,15 @@ export function startScheduler(state: NoviState, options: SchedulerOptions): Sch
 			tickIntervalSeconds = clamped;
 			clearInterval(timer);
 			scheduleTimer();
+		},
+		getSleepDurationMinutes: () => sleepDurationMinutes,
+		setSleepDurationMinutes: (minutes: number) => {
+			sleepDurationMinutes = Math.min(MAX_SLEEP_DURATION_MINUTES, Math.max(MIN_SLEEP_DURATION_MINUTES, minutes));
 		}
 	};
 }
 
-async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: number): Promise<void> {
+async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: number, getSleepDurationMinutes: () => number): Promise<void> {
 	state.tick += 1;
 
 	// A message deleted since the last tick is turned into a real memory now, so N-0 experiences
@@ -132,14 +152,15 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 		const sleepResult = await dream(client, state);
 		state.longTermMemory = promoteToLongTerm(state.longTermMemory, sleepResult.promotedSummaries, state.tick);
 		if (sleepResult.personalityNote) {
-			state.personality = [
-				...state.personality,
-				{ note: sleepResult.personalityNote.note, noteDe: sleepResult.personalityNote.noteDe, createdAtTick: state.tick }
-			];
+			state.personality = addPersonalityNote(state.personality, sleepResult.personalityNote, state.tick);
 		}
 		state.lastSleepAtTick = state.tick;
 		state.messagesWrittenSinceLastSleep = 0;
-		console.log(`[novi] woke up. promoted ${sleepResult.promotedSummaries.length} memories.`);
+
+		const sleepDurationMinutes = getSleepDurationMinutes();
+		state.isAsleep = true;
+		state.sleepUntil = new Date(Date.now() + sleepDurationMinutes * 60_000).toISOString();
+		console.log(`[novi] promoted ${sleepResult.promotedSummaries.length} memories, now sleeping for ${sleepDurationMinutes}min.`);
 	}
 
 	saveState(state);
