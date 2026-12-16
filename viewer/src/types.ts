@@ -1,4 +1,4 @@
-export type NeedKey = "rest" | "drift" | "signal" | "resonance";
+export type NeedKey = "rest" | "drift" | "expression" | "resonance";
 
 export interface MemoryEntry {
 	tick: number;

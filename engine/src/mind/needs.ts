@@ -1,11 +1,11 @@
 import type { Needs, NeedKey } from "../types.js";
 
-const NEED_KEYS: NeedKey[] = ["rest", "drift", "signal", "resonance"];
+const NEED_KEYS: NeedKey[] = ["rest", "drift", "expression", "resonance"];
 
 const RISE_PER_TICK = 0.015;
 
 export function initialNeeds(): Needs {
-	return { rest: 0.3, drift: 0.4, signal: 0.3, resonance: 0.2 };
+	return { rest: 0.3, drift: 0.4, expression: 0.3, resonance: 0.2 };
 }
 
 export function clamp01(value: number): number {

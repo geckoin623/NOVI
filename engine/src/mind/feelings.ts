@@ -12,7 +12,12 @@ export function initialFeelings(): Feelings {
 }
 
 export function applyMoodDelta(feelings: Feelings, moodDelta: number): Feelings {
-	const weighted = moodDelta < 0 ? moodDelta * SETBACK_WEIGHT : moodDelta;
+	let weighted = moodDelta < 0 ? moodDelta * SETBACK_WEIGHT : moodDelta;
+	if (weighted > 0 && feelings.energy < 0) {
+		// Exhaustion dulls how much good news can lift the mood.
+		const fatigue = Math.min(1, -feelings.energy);
+		weighted *= 1 - fatigue * 0.6;
+	}
 	return { ...feelings, mood: clampSigned(feelings.mood + weighted) };
 }
 

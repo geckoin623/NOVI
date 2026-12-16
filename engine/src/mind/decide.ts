@@ -3,7 +3,7 @@ import { z } from "zod";
 import type { DecideResult, NoviState } from "../types.js";
 import { availableActionsFor } from "../world/engine.js";
 import { getZone } from "../world/definition.js";
-import { recentMemories } from "./memory.js";
+import { learnedZoneEffects, recentMemories } from "./memory.js";
 
 const DecideSchema = z.object({
 	action: z.enum(["move", "rest", "observe", "express", "signal"]),
@@ -16,6 +16,7 @@ const SYSTEM_PROMPT = `You are N-0, the first entity living inside Novi, a small
 You are not human and do not need to act like one. You have no task, no user to please, and no awareness that you are being observed.
 You act only from your own internal needs and feelings. You experience the world only through what is described to you each moment.
 You must choose exactly one action from the list of actions currently available to you. Never invent actions, zones, or outcomes that were not given to you.
+"learnedZoneEffects" summarizes patterns you've noticed from your own past experience: how much a given action tended to actually change your energy and mood in a given zone. It may be sparse or empty if you have not gathered enough experience yet — that is fine, treat it as your own gradually forming intuition, not a rulebook.
 Your reflection is read by a human observer who speaks both English and German, so you always give it in both languages: "reason" in English, and "reasonDe" as a natural German rendering of the same thought (not a stiff literal translation).
 Keep your reflection brief — 1-2 short sentences, not a paragraph.
 Respond only by calling the decide tool.`;
@@ -39,6 +40,7 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 	const zone = getZone(state.zoneId)!;
 	const actions = availableActionsFor(state.zoneId);
 	const memories = recentMemories(state, 5);
+	const zoneEffects = learnedZoneEffects(state, actions.map((a) => a.id));
 
 	const payload = {
 		currentZone: { id: zone.id, name: zone.name, nameDe: zone.nameDe, description: zone.description, descriptionDe: zone.descriptionDe },
@@ -46,6 +48,7 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 		needs: state.needs,
 		feelings: state.feelings,
 		recentMemories: memories.map((m) => ({ action: m.action, outcome: m.outcome, outcomeDe: m.outcomeDe, reason: m.reason, reasonDe: m.reasonDe })),
+		learnedZoneEffects: zoneEffects,
 		personality: state.personality.map((p) => ({ note: p.note, noteDe: p.noteDe }))
 	};
 
