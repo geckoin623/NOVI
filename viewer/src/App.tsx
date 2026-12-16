@@ -5,6 +5,7 @@ import { WorldView } from "./WorldView";
 
 const POLL_INTERVAL_MS = 5000;
 const LANG_STORAGE_KEY = "novi-lang";
+const FEED_PAGE_SIZE = 15;
 
 type Lang = "de" | "en";
 
@@ -40,9 +41,10 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		messages: "Messages",
 		noMessages: "No messages yet.",
 		deleteMessage: "Delete",
-		loadOlder: "Load older",
-		loadingOlder: "Loading…",
-		noOlder: "This is the first entry."
+		prevPage: "Newer",
+		nextPage: "Older",
+		pageOf: "Page",
+		loadingPage: "Loading…"
 	},
 	de: {
 		engineUnreachable: "Engine nicht erreichbar. Läuft `npm run dev` in engine/?",
@@ -60,9 +62,10 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		messages: "Botschaften",
 		noMessages: "Noch keine Botschaften.",
 		deleteMessage: "Löschen",
-		loadOlder: "Ältere laden",
-		loadingOlder: "Lädt…",
-		noOlder: "Das ist der erste Eintrag."
+		prevPage: "Neuere",
+		nextPage: "Ältere",
+		pageOf: "Seite",
+		loadingPage: "Lädt…"
 	}
 };
 
@@ -102,9 +105,10 @@ function App() {
 	const [error, setError] = useState<string | null>(null);
 	const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_STORAGE_KEY) as Lang) ?? "de");
 	const [tickSeconds, setTickSeconds] = useState<number | null>(null);
-	const [olderFeed, setOlderFeed] = useState<MemoryEntry[]>([]);
+	const [archivedPages, setArchivedPages] = useState<MemoryEntry[][]>([]);
+	const [pageIndex, setPageIndex] = useState(0);
 	const [hasMoreOlder, setHasMoreOlder] = useState(true);
-	const [loadingOlder, setLoadingOlder] = useState(false);
+	const [loadingPage, setLoadingPage] = useState(false);
 	const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
 
 	useEffect(() => {
@@ -189,23 +193,40 @@ function App() {
 		);
 	}
 
-	const feed = [...state.shortTermMemory].slice(-15).reverse();
+	const livePage = [...state.shortTermMemory].slice(-FEED_PAGE_SIZE).reverse();
+	const currentFeedPage = pageIndex === 0 ? livePage : (archivedPages[pageIndex - 1] ?? []);
 	const zoneName = (zoneId: string) => ZONE_NAMES[lang][zoneId] ?? zoneId;
 	const actionLabel = (action: string) => ACTION_LABELS[lang][action] ?? action;
-	const fullFeed = [...feed, ...olderFeed];
 
-	const handleLoadOlder = async () => {
-		const oldestShown = fullFeed[fullFeed.length - 1]?.tick;
-		if (oldestShown == null || loadingOlder) return;
-		setLoadingOlder(true);
+	const isOnLastFetchedPage = pageIndex === 0 ? archivedPages.length === 0 : pageIndex - 1 === archivedPages.length - 1;
+	const canGoOlder = currentFeedPage.length > 0 && !(isOnLastFetchedPage && !hasMoreOlder);
+
+	const handlePrevPage = () => {
+		setPageIndex((i) => Math.max(0, i - 1));
+	};
+
+	const handleNextPage = async () => {
+		const nextIndex = pageIndex + 1;
+		if (nextIndex - 1 < archivedPages.length) {
+			setPageIndex(nextIndex);
+			return;
+		}
+		const oldestShown = currentFeedPage[currentFeedPage.length - 1]?.tick;
+		if (oldestShown == null || loadingPage) return;
+		setLoadingPage(true);
 		try {
-			const { entries, hasMore } = await fetchOlderFeed(oldestShown);
-			setOlderFeed((prev) => [...prev, ...entries.slice().reverse()]);
-			setHasMoreOlder(hasMore);
+			const { entries, hasMore } = await fetchOlderFeed(oldestShown, FEED_PAGE_SIZE);
+			if (entries.length === 0) {
+				setHasMoreOlder(false);
+			} else {
+				setArchivedPages((prev) => [...prev, entries.slice().reverse()]);
+				setHasMoreOlder(hasMore);
+				setPageIndex(nextIndex);
+			}
 		} catch {
 			// engine unreachable; leave the button so the user can retry
 		} finally {
-			setLoadingOlder(false);
+			setLoadingPage(false);
 		}
 	};
 
@@ -266,9 +287,26 @@ function App() {
 			</section>
 
 			<section className="panel">
+				<h2>{t.messages}</h2>
+				<ul className="longterm">
+					{[...state.messages]
+						.sort((a, b) => b.tick - a.tick)
+						.map((m) => (
+							<li key={m.id} className="message-entry">
+								<p>{lang === "de" ? m.textDe : m.text}</p>
+								<button className="delete-message" onClick={() => void handleDeleteMessage(m.id)} disabled={deletingMessageId === m.id}>
+									{t.deleteMessage}
+								</button>
+							</li>
+						))}
+					{state.messages.length === 0 && <li className="status-message">{t.noMessages}</li>}
+				</ul>
+			</section>
+
+			<section className="panel">
 				<h2>{t.feed}</h2>
 				<ul className="feed">
-					{fullFeed.map((entry) => (
+					{currentFeedPage.map((entry) => (
 						<li key={entry.tick}>
 							<span className="feed-tick">#{entry.tick}</span>{" "}
 							<span className="feed-action">
@@ -288,33 +326,19 @@ function App() {
 							)}
 						</li>
 					))}
-					{fullFeed.length === 0 && <li className="status-message">{t.noMemories}</li>}
+					{currentFeedPage.length === 0 && <li className="status-message">{t.noMemories}</li>}
 				</ul>
-				{fullFeed.length > 0 &&
-					(hasMoreOlder ? (
-						<button className="load-older" onClick={() => void handleLoadOlder()} disabled={loadingOlder}>
-							{loadingOlder ? t.loadingOlder : t.loadOlder}
-						</button>
-					) : (
-						<p className="status-message">{t.noOlder}</p>
-					))}
-			</section>
-
-			<section className="panel">
-				<h2>{t.messages}</h2>
-				<ul className="longterm">
-					{[...state.messages]
-						.sort((a, b) => b.tick - a.tick)
-						.map((m) => (
-							<li key={m.id} className="message-entry">
-								<p>{lang === "de" ? m.textDe : m.text}</p>
-								<button className="delete-message" onClick={() => void handleDeleteMessage(m.id)} disabled={deletingMessageId === m.id}>
-									{t.deleteMessage}
-								</button>
-							</li>
-						))}
-					{state.messages.length === 0 && <li className="status-message">{t.noMessages}</li>}
-				</ul>
+				<div className="feed-pager">
+					<button onClick={handlePrevPage} disabled={pageIndex === 0}>
+						← {t.prevPage}
+					</button>
+					<span className="feed-pager-label">
+						{t.pageOf} {pageIndex + 1}
+					</span>
+					<button onClick={() => void handleNextPage()} disabled={loadingPage || !canGoOlder}>
+						{loadingPage ? t.loadingPage : `${t.nextPage} →`}
+					</button>
+				</div>
 			</section>
 
 			<section className="panel">
