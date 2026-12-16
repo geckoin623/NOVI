@@ -1,0 +1,43 @@
+import { existsSync, readFileSync, renameSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import type { NoviState } from "../types.js";
+import { initialNeeds } from "../mind/needs.js";
+import { initialFeelings } from "../mind/feelings.js";
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const STATE_PATH = join(__dirname, "..", "..", "..", "data", "state.json");
+
+export function loadOrCreateState(): NoviState {
+	if (existsSync(STATE_PATH)) {
+		const raw = readFileSync(STATE_PATH, "utf-8");
+		return JSON.parse(raw) as NoviState;
+	}
+
+	const initial: NoviState = {
+		name: "N-0",
+		tick: 0,
+		createdAt: new Date().toISOString(),
+		lastTickAt: null,
+		zoneId: "the-drift",
+		needs: initialNeeds(),
+		feelings: initialFeelings(),
+		shortTermMemory: [],
+		longTermMemory: [],
+		personality: [],
+		lastSleepAtTick: 0
+	};
+
+	saveState(initial);
+	return initial;
+}
+
+export function saveState(state: NoviState): void {
+	const dir = dirname(STATE_PATH);
+	if (!existsSync(dir)) {
+		mkdirSync(dir, { recursive: true });
+	}
+	const tmpPath = `${STATE_PATH}.tmp`;
+	writeFileSync(tmpPath, JSON.stringify(state, null, 2), "utf-8");
+	renameSync(tmpPath, STATE_PATH);
+}

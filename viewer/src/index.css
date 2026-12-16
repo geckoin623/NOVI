@@ -1,0 +1,150 @@
+:root {
+	--bg: #0b0b12;
+	--panel: #14141f;
+	--border: #262635;
+	--text: #c7c7d6;
+	--text-h: #f2f2f8;
+	--accent: #7dd3fc;
+	--accent-dim: rgba(125, 211, 252, 0.25);
+	--mono: ui-monospace, Consolas, monospace;
+	--sans: system-ui, "Segoe UI", Roboto, sans-serif;
+
+	font: 16px/150% var(--sans);
+	color-scheme: dark;
+	color: var(--text);
+	background: var(--bg);
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+}
+
+#root {
+	max-width: 720px;
+	margin: 0 auto;
+	padding: 32px 20px 80px;
+}
+
+h1,
+h2 {
+	color: var(--text-h);
+	font-weight: 500;
+	margin: 0;
+}
+
+h1 {
+	font-size: 32px;
+	letter-spacing: 2px;
+}
+
+h2 {
+	font-size: 15px;
+	text-transform: uppercase;
+	letter-spacing: 1.5px;
+	color: var(--accent);
+	margin-bottom: 14px;
+}
+
+.subtitle {
+	font-family: var(--mono);
+	font-size: 13px;
+	color: var(--text);
+	opacity: 0.8;
+	margin: 6px 0 0;
+}
+
+.status-message {
+	max-width: 480px;
+	margin: 80px auto;
+	text-align: center;
+	font-family: var(--mono);
+	opacity: 0.7;
+}
+
+.layout {
+	display: flex;
+	flex-direction: column;
+	gap: 24px;
+}
+
+.panel {
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	padding: 20px;
+}
+
+.bar-row {
+	display: grid;
+	grid-template-columns: 80px 1fr 44px;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 10px;
+	font-family: var(--mono);
+	font-size: 13px;
+}
+
+.bar-track {
+	height: 8px;
+	background: #1d1d2b;
+	border-radius: 4px;
+	overflow: hidden;
+}
+
+.bar-fill {
+	height: 100%;
+	background: var(--accent);
+	transition: width 0.4s ease;
+}
+
+.bar-value {
+	text-align: right;
+	opacity: 0.7;
+}
+
+.feed,
+.longterm {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+}
+
+.feed li {
+	border-left: 2px solid var(--accent-dim);
+	padding-left: 12px;
+}
+
+.feed-tick {
+	font-family: var(--mono);
+	font-size: 12px;
+	opacity: 0.6;
+}
+
+.feed-action {
+	font-family: var(--mono);
+	font-size: 13px;
+	color: var(--accent);
+}
+
+.feed-reason {
+	margin: 4px 0 2px;
+	font-style: italic;
+}
+
+.feed-outcome {
+	margin: 0;
+	font-size: 13px;
+	opacity: 0.7;
+}
+
+.longterm li {
+	font-size: 14px;
+	opacity: 0.85;
+}
