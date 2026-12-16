@@ -12,7 +12,9 @@ export type ActionId = "move" | "rest" | "observe" | "express" | "signal";
 export interface ActionDefinition {
 	id: ActionId;
 	label: string;
+	labelDe: string;
 	description: string;
+	descriptionDe: string;
 	requiresTarget: "zone" | null;
 	bestZoneId: string | null; // zone where this action is most effective
 }
@@ -20,7 +22,9 @@ export interface ActionDefinition {
 export interface ZoneDefinition {
 	id: string;
 	name: string;
+	nameDe: string;
 	description: string;
+	descriptionDe: string;
 }
 
 export interface MemoryEntry {
@@ -30,18 +34,22 @@ export interface MemoryEntry {
 	action: ActionId;
 	target: string | null;
 	reason: string;
+	reasonDe: string;
 	outcome: string;
+	outcomeDe: string;
 	moodDelta: number;
 }
 
 export interface LongTermMemory {
 	summary: string;
+	summaryDe: string;
 	weight: number;
 	createdAtTick: number;
 }
 
 export interface PersonalityNote {
 	note: string;
+	noteDe: string;
 	createdAtTick: number;
 }
 
@@ -63,9 +71,10 @@ export interface DecideResult {
 	action: ActionId;
 	target: string | null;
 	reason: string;
+	reasonDe: string;
 }
 
 export interface SleepResult {
-	promotedSummaries: string[];
-	personalityNote: string | null;
+	promotedSummaries: { summary: string; summaryDe: string }[];
+	personalityNote: { note: string; noteDe: string } | null;
 }

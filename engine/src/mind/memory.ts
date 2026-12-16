@@ -19,9 +19,14 @@ export function recentMemories(state: NoviState, count: number): MemoryEntry[] {
 	return state.shortTermMemory.slice(-count);
 }
 
-export function promoteToLongTerm(existing: LongTermMemory[], newSummaries: string[], createdAtTick: number): LongTermMemory[] {
-	const added: LongTermMemory[] = newSummaries.map((summary) => ({
+export function promoteToLongTerm(
+	existing: LongTermMemory[],
+	newSummaries: { summary: string; summaryDe: string }[],
+	createdAtTick: number
+): LongTermMemory[] {
+	const added: LongTermMemory[] = newSummaries.map(({ summary, summaryDe }) => ({
 		summary,
+		summaryDe,
 		weight: 1,
 		createdAtTick
 	}));

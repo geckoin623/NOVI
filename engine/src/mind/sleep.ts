@@ -4,14 +4,17 @@ import type { NoviState, SleepResult } from "../types.js";
 import { shortTermMemorySinceLastSleep } from "./memory.js";
 
 const SleepSchema = z.object({
-	promotedSummaries: z.array(z.string().max(200)).max(5),
-	personalityNote: z.string().max(200).nullable()
+	promotedSummaries: z
+		.array(z.object({ summary: z.string().max(200), summaryDe: z.string().max(200) }))
+		.max(5),
+	personalityNote: z.object({ note: z.string().max(200), noteDe: z.string().max(200) }).nullable()
 });
 
 const SYSTEM_PROMPT = `You are the sleep process of N-0, an entity living in Novi.
 Review what happened during the day and decide what is actually worth remembering long-term.
 Most days are not significant — it is fine to promote zero summaries.
 Only add a personality note if a genuine, lasting pattern in behavior or preference has emerged; otherwise return null.
+A human observer who speaks both English and German reads these, so every summary and note is given in both languages: the English version, and a natural (not stiff/literal) German rendering of the same thought.
 Respond only by calling the sleep tool.`;
 
 const SLEEP_TOOL = {
@@ -22,12 +25,23 @@ const SLEEP_TOOL = {
 		properties: {
 			promotedSummaries: {
 				type: "array",
-				items: { type: "string" },
-				description: "0-5 short, first-person long-term memory summaries worth keeping. Empty array if nothing stands out."
+				items: {
+					type: "object",
+					properties: {
+						summary: { type: "string", description: "Short, first-person long-term memory summary, in English." },
+						summaryDe: { type: "string", description: "The same summary, naturally rendered in German." }
+					},
+					required: ["summary", "summaryDe"]
+				},
+				description: "0-5 long-term memory summaries worth keeping. Empty array if nothing stands out."
 			},
 			personalityNote: {
-				type: ["string", "null"],
-				description: "A short note on a lasting personality shift, or null if nothing has genuinely changed."
+				type: ["object", "null"],
+				properties: {
+					note: { type: "string", description: "A short note on a lasting personality shift, in English." },
+					noteDe: { type: "string", description: "The same note, naturally rendered in German." }
+				},
+				description: "A short note on a lasting personality shift in both languages, or null if nothing has genuinely changed."
 			}
 		},
 		required: ["promotedSummaries", "personalityNote"]
@@ -42,9 +56,9 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 	}
 
 	const payload = {
-		existingLongTermMemory: state.longTermMemory.map((m) => m.summary),
-		existingPersonality: state.personality.map((p) => p.note),
-		dayMemories: dayMemories.map((m) => ({ action: m.action, outcome: m.outcome, reason: m.reason, moodDelta: m.moodDelta }))
+		existingLongTermMemory: state.longTermMemory.map((m) => ({ summary: m.summary, summaryDe: m.summaryDe })),
+		existingPersonality: state.personality.map((p) => ({ note: p.note, noteDe: p.noteDe })),
+		dayMemories: dayMemories.map((m) => ({ action: m.action, outcome: m.outcome, outcomeDe: m.outcomeDe, reason: m.reason, reasonDe: m.reasonDe, moodDelta: m.moodDelta }))
 	};
 
 	const response = await client.messages.create({

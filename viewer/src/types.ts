@@ -7,18 +7,22 @@ export interface MemoryEntry {
 	action: string;
 	target: string | null;
 	reason: string;
+	reasonDe: string;
 	outcome: string;
+	outcomeDe: string;
 	moodDelta: number;
 }
 
 export interface LongTermMemory {
 	summary: string;
+	summaryDe: string;
 	weight: number;
 	createdAtTick: number;
 }
 
 export interface PersonalityNote {
 	note: string;
+	noteDe: string;
 	createdAtTick: number;
 }
 

@@ -54,7 +54,9 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 		action: decision.action,
 		target: decision.target,
 		reason: decision.reason,
+		reasonDe: decision.reasonDe,
 		outcome: resolved.outcome,
+		outcomeDe: resolved.outcomeDe,
 		moodDelta: resolved.moodDelta
 	};
 	state.shortTermMemory = addShortTermMemory(state.shortTermMemory, entry);
@@ -68,7 +70,10 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 		const sleepResult = await dream(client, state);
 		state.longTermMemory = promoteToLongTerm(state.longTermMemory, sleepResult.promotedSummaries, state.tick);
 		if (sleepResult.personalityNote) {
-			state.personality = [...state.personality, { note: sleepResult.personalityNote, createdAtTick: state.tick }];
+			state.personality = [
+				...state.personality,
+				{ note: sleepResult.personalityNote.note, noteDe: sleepResult.personalityNote.noteDe, createdAtTick: state.tick }
+			];
 		}
 		state.lastSleepAtTick = state.tick;
 		console.log(`[novi] woke up. promoted ${sleepResult.promotedSummaries.length} memories.`);

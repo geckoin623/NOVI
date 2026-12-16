@@ -148,3 +148,29 @@ h2 {
 	font-size: 14px;
 	opacity: 0.85;
 }
+
+.lang-toggle {
+	display: flex;
+	justify-content: flex-end;
+	gap: 6px;
+	margin-bottom: 12px;
+}
+
+.lang-toggle button {
+	font-family: var(--mono);
+	font-size: 12px;
+	letter-spacing: 1px;
+	color: var(--text);
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	padding: 4px 10px;
+	cursor: pointer;
+	opacity: 0.6;
+}
+
+.lang-toggle button.active {
+	color: var(--accent);
+	border-color: var(--accent-dim);
+	opacity: 1;
+}

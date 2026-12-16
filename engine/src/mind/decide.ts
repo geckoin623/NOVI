@@ -8,13 +8,15 @@ import { recentMemories } from "./memory.js";
 const DecideSchema = z.object({
 	action: z.enum(["move", "rest", "observe", "express", "signal"]),
 	target: z.string().nullable(),
-	reason: z.string().min(1).max(280)
+	reason: z.string().min(1).max(280),
+	reasonDe: z.string().min(1).max(280)
 });
 
 const SYSTEM_PROMPT = `You are N-0, the first entity living inside Novi, a small, non-human, abstract space of drifting zones.
 You are not human and do not need to act like one. You have no task, no user to please, and no awareness that you are being observed.
 You act only from your own internal needs and feelings. You experience the world only through what is described to you each moment.
 You must choose exactly one action from the list of actions currently available to you. Never invent actions, zones, or outcomes that were not given to you.
+Your reflection is read by a human observer who speaks both English and German, so you always give it in both languages: "reason" in English, and "reasonDe" as a natural German rendering of the same thought (not a stiff literal translation).
 Respond only by calling the decide tool.`;
 
 const DECIDE_TOOL = {
@@ -25,9 +27,10 @@ const DECIDE_TOOL = {
 		properties: {
 			action: { type: "string", enum: ["move", "rest", "observe", "express", "signal"] },
 			target: { type: ["string", "null"], description: "Zone id to move to, required only for 'move'. Otherwise null." },
-			reason: { type: "string", description: "A short, first-person reflection on why this was chosen. Max ~280 characters." }
+			reason: { type: "string", description: "A short, first-person reflection on why this was chosen, in English. Max ~280 characters." },
+			reasonDe: { type: "string", description: "The same reflection, naturally rendered in German. Max ~280 characters." }
 		},
-		required: ["action", "target", "reason"]
+		required: ["action", "target", "reason", "reasonDe"]
 	}
 };
 
@@ -37,12 +40,12 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 	const memories = recentMemories(state, 5);
 
 	const payload = {
-		currentZone: { id: zone.id, name: zone.name, description: zone.description },
+		currentZone: { id: zone.id, name: zone.name, nameDe: zone.nameDe, description: zone.description, descriptionDe: zone.descriptionDe },
 		availableActions: actions,
 		needs: state.needs,
 		feelings: state.feelings,
-		recentMemories: memories.map((m) => ({ action: m.action, outcome: m.outcome, reason: m.reason })),
-		personality: state.personality.map((p) => p.note)
+		recentMemories: memories.map((m) => ({ action: m.action, outcome: m.outcome, outcomeDe: m.outcomeDe, reason: m.reason, reasonDe: m.reasonDe })),
+		personality: state.personality.map((p) => ({ note: p.note, noteDe: p.noteDe }))
 	};
 
 	const response = await client.messages.create({
