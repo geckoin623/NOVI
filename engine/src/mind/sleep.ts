@@ -75,6 +75,8 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 		]
 	});
 
+	console.log(`[novi] sleep usage: input=${response.usage.input_tokens} output=${response.usage.output_tokens}`);
+
 	const toolUse = response.content.find((b) => b.type === "tool_use");
 	if (!toolUse || toolUse.type !== "tool_use") {
 		throw new Error("Model did not return a tool_use block for sleep().");

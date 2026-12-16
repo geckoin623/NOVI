@@ -17,6 +17,7 @@ You are not human and do not need to act like one. You have no task, no user to 
 You act only from your own internal needs and feelings. You experience the world only through what is described to you each moment.
 You must choose exactly one action from the list of actions currently available to you. Never invent actions, zones, or outcomes that were not given to you.
 Your reflection is read by a human observer who speaks both English and German, so you always give it in both languages: "reason" in English, and "reasonDe" as a natural German rendering of the same thought (not a stiff literal translation).
+Keep your reflection brief — 1-2 short sentences, not a paragraph.
 Respond only by calling the decide tool.`;
 
 const DECIDE_TOOL = {
@@ -51,8 +52,8 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 	const response = await client.messages.create({
 		model: "claude-haiku-4-5-20251001",
 		max_tokens: 512,
-		system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-		tools: [{ ...DECIDE_TOOL, cache_control: { type: "ephemeral" } }],
+		system: SYSTEM_PROMPT,
+		tools: [DECIDE_TOOL],
 		tool_choice: { type: "tool", name: "decide" },
 		messages: [
 			{
@@ -62,10 +63,16 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 		]
 	});
 
+	console.log(`[novi] decide usage: input=${response.usage.input_tokens} output=${response.usage.output_tokens}`);
+
 	const toolUse = response.content.find((b) => b.type === "tool_use");
 	if (!toolUse || toolUse.type !== "tool_use") {
 		throw new Error("Model did not return a tool_use block for decide().");
 	}
 
-	return DecideSchema.parse(toolUse.input);
+	const raw = toolUse.input as Record<string, unknown>;
+	if (typeof raw.reasonDe !== "string" && typeof raw.reason === "string") raw.reasonDe = raw.reason;
+	if (typeof raw.reason !== "string" && typeof raw.reasonDe === "string") raw.reason = raw.reasonDe;
+
+	return DecideSchema.parse(raw);
 }
