@@ -121,6 +121,7 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 			...state.messages,
 			{ id: String(state.tick), tick: state.tick, timestamp: entry.timestamp, text: decision.reason, textDe: decision.reasonDe }
 		];
+		state.messagesWrittenSinceLastSleep += 1;
 	}
 
 	console.log(`[novi] tick ${state.tick} @ ${state.zoneId} :: ${decision.action}${decision.target ? ` -> ${decision.target}` : ""} :: "${decision.reason}"`);
@@ -137,6 +138,7 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 			];
 		}
 		state.lastSleepAtTick = state.tick;
+		state.messagesWrittenSinceLastSleep = 0;
 		console.log(`[novi] woke up. promoted ${sleepResult.promotedSummaries.length} memories.`);
 	}
 

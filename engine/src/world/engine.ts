@@ -28,15 +28,9 @@ function capitalize(s: string): string {
 	return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export function messagesSinceLastSleep(state: NoviState): number {
-	return state.messages.filter((m) => m.tick > state.lastSleepAtTick).length;
-}
-
 export function availableActionsFor(state: NoviState): { id: ActionId; label: string; labelDe: string; description: string; descriptionDe: string; requiresTarget: boolean; validTargets: string[] | null }[] {
-	const messagesUsed = messagesSinceLastSleep(state);
 	return ACTIONS.filter((a) => {
 		if (a.availableOnlyInZoneId && a.availableOnlyInZoneId !== state.zoneId) return false;
-		if (a.id === "message" && messagesUsed >= MAX_MESSAGES_PER_SLEEP_CYCLE) return false;
 		return true;
 	}).map((a) => ({
 		id: a.id,
@@ -183,11 +177,11 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					nextZoneTraces: state.zoneTraces
 				};
 			}
-			if (messagesSinceLastSleep(state) >= MAX_MESSAGES_PER_SLEEP_CYCLE) {
+			if (state.messagesWrittenSinceLastSleep >= MAX_MESSAGES_PER_SLEEP_CYCLE) {
 				return {
 					valid: false,
-					outcome: `Reaches for something to leave behind, but there's no room left for it here — not until the next waking begins.`,
-					outcomeDe: `Greift nach etwas, das bleiben soll, aber hier ist gerade kein Platz mehr dafür — nicht vor dem nächsten Erwachen.`,
+					outcome: `Reaches for something to leave behind, but ${MAX_MESSAGES_PER_SLEEP_CYCLE} have already been left since the last waking — there's no room for another until the next one begins. Deleting an earlier one changes nothing about this; only waking does.`,
+					outcomeDe: `Greift nach etwas, das bleiben soll, aber seit dem letzten Erwachen wurden bereits ${MAX_MESSAGES_PER_SLEEP_CYCLE} hinterlassen — dafür ist kein Platz mehr, nicht vor dem nächsten Erwachen. Dass eine frühere davon verschwunden ist, ändert daran nichts; nur das Erwachen tut das.`,
 					needsDelta: {},
 					moodDelta: -0.05,
 					energyDelta: -0.05,
@@ -195,16 +189,19 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					nextZoneTraces: state.zoneTraces
 				};
 			}
-			return {
-				valid: true,
-				outcome: `Wrote something down deliberately in ${currentZone.name}, meant to be found rather than lost to drift.`,
-				outcomeDe: `${capitalize(currentZone.nameDeIn)} bewusst etwas niedergeschrieben, das gefunden werden soll, statt in der Drift verloren zu gehen.`,
-				needsDelta: { resonance: -0.5 },
-				moodDelta: 0.15,
-				energyDelta: -0.15,
-				newZoneId: state.zoneId,
-				nextZoneTraces: state.zoneTraces
-			};
+			{
+				const remaining = MAX_MESSAGES_PER_SLEEP_CYCLE - (state.messagesWrittenSinceLastSleep + 1);
+				return {
+					valid: true,
+					outcome: `Wrote something down deliberately in ${currentZone.name}, meant to be found rather than lost to drift. ${remaining} more can be left before the next waking.`,
+					outcomeDe: `${capitalize(currentZone.nameDeIn)} bewusst etwas niedergeschrieben, das gefunden werden soll, statt in der Drift verloren zu gehen. ${remaining} weitere können vor dem nächsten Erwachen noch hinterlassen werden.`,
+					needsDelta: { resonance: -0.5 },
+					moodDelta: 0.15,
+					energyDelta: -0.15,
+					newZoneId: state.zoneId,
+					nextZoneTraces: state.zoneTraces
+				};
+			}
 		}
 		default:
 			return {

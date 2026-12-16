@@ -89,6 +89,9 @@ export interface NoviState {
 	zoneTraces: Record<string, number>;
 	messages: Message[];
 	pendingAcknowledgements: PendingAcknowledgement[];
+	// Counts only successfully written messages since the last sleep — unlike state.messages.length,
+	// this never decreases when a message is deleted, so the quota can't be refilled by deletion.
+	messagesWrittenSinceLastSleep: number;
 }
 
 export interface DecideResult {
