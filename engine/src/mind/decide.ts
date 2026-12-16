@@ -67,5 +67,9 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 		throw new Error("Model did not return a tool_use block for decide().");
 	}
 
-	return DecideSchema.parse(toolUse.input);
+	const raw = toolUse.input as Record<string, unknown>;
+	if (typeof raw.reason === "string" && raw.reason.length > 280) raw.reason = raw.reason.slice(0, 280);
+	if (typeof raw.reasonDe === "string" && raw.reasonDe.length > 280) raw.reasonDe = raw.reasonDe.slice(0, 280);
+
+	return DecideSchema.parse(raw);
 }
