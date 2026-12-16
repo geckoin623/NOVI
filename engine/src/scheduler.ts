@@ -76,11 +76,12 @@ export function startScheduler(state: NoviState, options: SchedulerOptions): Sch
 }
 
 async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: number, getSleepDurationMinutes: () => number): Promise<void> {
-	state.tick += 1;
-
 	// A message deleted since the last tick is turned into a real memory now, so N-0 experiences
 	// its disappearance as something that happened to it rather than silently losing it.
+	// Each gets its own tick so it never shares a number with this cycle's main decision below
+	// (shared tick numbers made the feed's pagination cursor ambiguous and entries looked duplicated).
 	for (const ack of state.pendingAcknowledgements) {
+		state.tick += 1;
 		const ackEntry: MemoryEntry = {
 			tick: state.tick,
 			timestamp: new Date().toISOString(),
@@ -101,6 +102,8 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 		appendFeedLog(ackEntry);
 	}
 	state.pendingAcknowledgements = [];
+
+	state.tick += 1;
 
 	// Feel: needs drift upward with time passing (Sense is implicit in the payload decide() builds).
 	state.needs = riseOverTime(state.needs);
