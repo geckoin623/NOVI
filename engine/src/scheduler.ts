@@ -82,7 +82,9 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 		reasonDe: decision.reasonDe,
 		outcome: resolved.outcome,
 		outcomeDe: resolved.outcomeDe,
-		moodDelta: resolved.moodDelta
+		moodDelta: resolved.moodDelta,
+		needs: state.needs,
+		feelings: state.feelings
 	};
 	state.shortTermMemory = addShortTermMemory(state.shortTermMemory, entry);
 	state.lastTickAt = entry.timestamp;

@@ -11,6 +11,8 @@ export interface MemoryEntry {
 	outcome: string;
 	outcomeDe: string;
 	moodDelta: number;
+	needs: Record<NeedKey, number>;
+	feelings: { mood: number; energy: number };
 }
 
 export interface LongTermMemory {

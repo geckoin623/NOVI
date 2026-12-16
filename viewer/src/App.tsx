@@ -10,7 +10,7 @@ type Lang = "de" | "en";
 
 const NEED_LABELS: Record<Lang, Record<string, string>> = {
 	en: { rest: "rest", drift: "drift", signal: "signal", resonance: "resonance" },
-	de: { rest: "Ruhe", drift: "Neugier", signal: "Signal", resonance: "Resonanz" }
+	de: { rest: "Ruhe", drift: "Bewegung", signal: "Signal", resonance: "Resonanz" }
 };
 
 const ACTION_LABELS: Record<Lang, Record<string, string>> = {
@@ -20,7 +20,7 @@ const ACTION_LABELS: Record<Lang, Record<string, string>> = {
 
 const ZONE_NAMES: Record<Lang, Record<string, string>> = {
 	en: { "the-drift": "The Drift", "the-signal-field": "The Signal Field", "the-hollow": "The Hollow" },
-	de: { "the-drift": "Draußen", "the-signal-field": "Das Signalfeld", "the-hollow": "Die Höhle" }
+	de: { "the-drift": "Die Drift", "the-signal-field": "Das Signalfeld", "the-hollow": "Die Höhle" }
 };
 
 const TEXT: Record<Lang, Record<string, string>> = {
@@ -233,6 +233,15 @@ function App() {
 							</span>
 							<p className="feed-reason">"{lang === "de" ? entry.reasonDe : entry.reason}"</p>
 							<p className="feed-outcome">{lang === "de" ? entry.outcomeDe : entry.outcome}</p>
+							{entry.needs && entry.feelings && (
+								<p className="feed-stats">
+									{Object.entries(entry.needs)
+										.map(([key, value]) => `${NEED_LABELS[lang][key] ?? key} ${value.toFixed(2)}`)
+										.join(" · ")}
+									{" — "}
+									{t.mood} {entry.feelings.mood.toFixed(2)} · {t.energy} {entry.feelings.energy.toFixed(2)}
+								</p>
+							)}
 						</li>
 					))}
 					{feed.length === 0 && <li className="status-message">{t.noMemories}</li>}

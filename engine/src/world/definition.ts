@@ -4,7 +4,7 @@ export const ZONES: ZoneDefinition[] = [
 	{
 		id: "the-drift",
 		name: "The Drift",
-		nameDe: "Draußen",
+		nameDe: "Die Drift",
 		description: "An open, weightless expanse. Quiet. Nothing demands attention here.",
 		descriptionDe: "Eine offene, schwerelose Weite. Still. Nichts verlangt hier Aufmerksamkeit."
 	},

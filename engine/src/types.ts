@@ -38,6 +38,8 @@ export interface MemoryEntry {
 	outcome: string;
 	outcomeDe: string;
 	moodDelta: number;
+	needs: Needs;
+	feelings: Feelings;
 }
 
 export interface LongTermMemory {
