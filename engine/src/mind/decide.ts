@@ -40,7 +40,8 @@ const DECIDE_TOOL = {
 			reasonDe: { type: "string", description: "The same text, naturally rendered in German." }
 		},
 		required: ["action", "target", "reason", "reasonDe"]
-	}
+	},
+	cache_control: { type: "ephemeral" as const }
 };
 
 export async function decide(client: Anthropic, state: NoviState): Promise<DecideResult> {
@@ -49,21 +50,23 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 	const memories = recentMemories(state, 5);
 	const zoneEffects = learnedZoneEffects(state, actions.map((a) => a.id));
 
+	// English-only: the model generates its own German reason/reasonDe each call, so feeding the DE
+	// duplicates of zone/action/memory/personality text back in would only double this payload for no benefit.
 	const payload = {
-		currentZone: { id: zone.id, name: zone.name, nameDe: zone.nameDe, description: zone.description, descriptionDe: zone.descriptionDe },
-		availableActions: actions,
+		currentZone: { id: zone.id, name: zone.name, description: zone.description },
+		availableActions: actions.map((a) => ({ id: a.id, label: a.label, description: a.description, requiresTarget: a.requiresTarget, validTargets: a.validTargets })),
 		needs: state.needs,
 		feelings: state.feelings,
-		recentMemories: memories.map((m) => ({ action: m.action, outcome: m.outcome, outcomeDe: m.outcomeDe, reason: m.reason, reasonDe: m.reasonDe })),
+		recentMemories: memories.map((m) => ({ action: m.action, outcome: m.outcome, reason: m.reason })),
 		learnedZoneEffects: zoneEffects,
-		personality: state.personality.map((p) => ({ note: p.note, noteDe: p.noteDe })),
+		personality: state.personality.map((p) => ({ note: p.note })),
 		messageSlotsRemaining: Math.max(0, MAX_MESSAGES_PER_SLEEP_CYCLE - state.messagesWrittenSinceLastSleep)
 	};
 
 	const response = await client.messages.create({
 		model: "claude-haiku-4-5-20251001",
 		max_tokens: 512,
-		system: SYSTEM_PROMPT,
+		system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
 		tools: [DECIDE_TOOL],
 		tool_choice: { type: "tool", name: "decide" },
 		messages: [
@@ -74,7 +77,9 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 		]
 	});
 
-	console.log(`[novi] decide usage: input=${response.usage.input_tokens} output=${response.usage.output_tokens}`);
+	console.log(
+		`[novi] decide usage: input=${response.usage.input_tokens} output=${response.usage.output_tokens} cacheRead=${response.usage.cache_read_input_tokens ?? 0} cacheWrite=${response.usage.cache_creation_input_tokens ?? 0}`
+	);
 
 	const toolUse = response.content.find((b) => b.type === "tool_use");
 	if (!toolUse || toolUse.type !== "tool_use") {

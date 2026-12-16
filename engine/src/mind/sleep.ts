@@ -59,7 +59,8 @@ const SLEEP_TOOL = {
 			}
 		},
 		required: ["promotedSummaries", "personalityNote"]
-	}
+	},
+	cache_control: { type: "ephemeral" as const }
 };
 
 export async function sleep(client: Anthropic, state: NoviState): Promise<SleepResult> {
@@ -80,7 +81,7 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 	const response = await client.messages.create({
 		model: "claude-haiku-4-5-20251001",
 		max_tokens: 1024,
-		system: SYSTEM_PROMPT,
+		system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
 		tools: [SLEEP_TOOL],
 		tool_choice: { type: "tool", name: "sleep" },
 		messages: [
@@ -91,7 +92,9 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 		]
 	});
 
-	console.log(`[novi] sleep usage: input=${response.usage.input_tokens} output=${response.usage.output_tokens}`);
+	console.log(
+		`[novi] sleep usage: input=${response.usage.input_tokens} output=${response.usage.output_tokens} cacheRead=${response.usage.cache_read_input_tokens ?? 0} cacheWrite=${response.usage.cache_creation_input_tokens ?? 0}`
+	);
 
 	const toolUse = response.content.find((b) => b.type === "tool_use");
 	if (!toolUse || toolUse.type !== "tool_use") {
