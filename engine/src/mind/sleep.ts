@@ -27,6 +27,7 @@ const SleepSchema = z.object({
 const SYSTEM_PROMPT = `You are the sleep process of N-0, an entity living in Novi.
 Review what happened during the day and decide what is actually worth remembering long-term.
 Most days are not significant — it is fine to promote zero summaries.
+Each day memory includes "ticksSinceWake" — how many ticks had passed since this waking period began when that moment happened. It's there in case a timing pattern matters to you (e.g. something you tend to do right after waking versus later on); it is just one more thing you can notice, not a hint pointing at any particular conclusion.
 Only add a personality note if a genuine, lasting pattern in behavior or preference has emerged; otherwise return null.
 A human observer who speaks both English and German reads these, so every summary and note is given in both languages: the English version, and a natural (not stiff/literal) German rendering of the same thought.
 Respond only by calling the sleep tool.`;
@@ -75,7 +76,13 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 	const payload = {
 		existingLongTermMemory: state.longTermMemory.map((m) => m.summary),
 		existingPersonality: state.personality.map((p) => p.note),
-		dayMemories: dayMemories.map((m) => ({ action: m.action, outcome: m.outcome, reason: m.reason, moodDelta: m.moodDelta }))
+		dayMemories: dayMemories.map((m) => ({
+			action: m.action,
+			outcome: m.outcome,
+			reason: m.reason,
+			moodDelta: m.moodDelta,
+			ticksSinceWake: m.tick - state.lastSleepAtTick
+		}))
 	};
 
 	const response = await client.messages.create({

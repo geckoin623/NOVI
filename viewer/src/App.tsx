@@ -380,6 +380,7 @@ function App() {
 					{currentFeedPage.map((entry) => (
 						<li key={entry.tick}>
 							<span className="feed-tick">#{entry.tick}</span>{" "}
+							<span className="feed-time">{new Date(entry.timestamp).toLocaleTimeString(lang === "de" ? "de-DE" : "en-US", { hour: "2-digit", minute: "2-digit" })}</span>{" "}
 							<span className="feed-action">
 								{actionLabel(entry.action)}
 								{entry.target ? ` → ${zoneName(entry.target)}` : ""}
