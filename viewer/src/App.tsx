@@ -9,8 +9,8 @@ const LANG_STORAGE_KEY = "novi-lang";
 type Lang = "de" | "en";
 
 const NEED_LABELS: Record<Lang, Record<string, string>> = {
-	en: { rest: "rest", drift: "drift", signal: "signal", resonance: "resonance" },
-	de: { rest: "Ruhe", drift: "Bewegung", signal: "Signal", resonance: "Resonanz" }
+	en: { rest: "rest", drift: "drift", signal: "expression", resonance: "resonance" },
+	de: { rest: "Ruhe", drift: "Bewegung", signal: "Ausdruck", resonance: "Resonanz" }
 };
 
 const ACTION_LABELS: Record<Lang, Record<string, string>> = {

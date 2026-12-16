@@ -5,6 +5,9 @@ export const ZONES: ZoneDefinition[] = [
 		id: "the-drift",
 		name: "The Drift",
 		nameDe: "Die Drift",
+		nameDeIn: "in der Drift",
+		nameDeVon: "von der Drift",
+		nameDeZu: "zur Drift",
 		description: "An open, weightless expanse. Quiet. Nothing demands attention here.",
 		descriptionDe: "Eine offene, schwerelose Weite. Still. Nichts verlangt hier Aufmerksamkeit."
 	},
@@ -12,6 +15,9 @@ export const ZONES: ZoneDefinition[] = [
 		id: "the-signal-field",
 		name: "The Signal Field",
 		nameDe: "Das Signalfeld",
+		nameDeIn: "im Signalfeld",
+		nameDeVon: "vom Signalfeld",
+		nameDeZu: "zum Signalfeld",
 		description: "A region thick with faint, shifting stimuli — patterns that almost resolve into meaning.",
 		descriptionDe: "Eine Region voller schwacher, flirrender Reize — Muster, die fast zu Bedeutung werden."
 	},
@@ -19,6 +25,9 @@ export const ZONES: ZoneDefinition[] = [
 		id: "the-hollow",
 		name: "The Hollow",
 		nameDe: "Die Höhle",
+		nameDeIn: "in der Höhle",
+		nameDeVon: "von der Höhle",
+		nameDeZu: "zur Höhle",
 		description: "A dense, enclosed pocket of space. Sound and light fold in on themselves here.",
 		descriptionDe: "Eine dichte, geschlossene Raumtasche. Klang und Licht falten sich hier in sich selbst."
 	}

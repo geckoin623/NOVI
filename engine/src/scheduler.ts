@@ -70,6 +70,7 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 	state.needs = applyNeedsDelta(state.needs, resolved.needsDelta);
 	state.feelings = applyFeelingsDelta(state.feelings, resolved.moodDelta, resolved.energyDelta);
 	state.zoneId = resolved.newZoneId;
+	state.zoneTraces = resolved.nextZoneTraces;
 
 	// Speak: the model's reason + the world's outcome become one memory entry
 	const entry: MemoryEntry = {

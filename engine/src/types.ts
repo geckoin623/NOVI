@@ -23,6 +23,9 @@ export interface ZoneDefinition {
 	id: string;
 	name: string;
 	nameDe: string;
+	nameDeIn: string; // "in der Drift" / "im Signalfeld" / "in der Höhle"
+	nameDeVon: string; // "von der Drift" / "vom Signalfeld" / "von der Höhle"
+	nameDeZu: string; // "zur Drift" / "zum Signalfeld" / "zur Höhle"
 	description: string;
 	descriptionDe: string;
 }
@@ -67,6 +70,7 @@ export interface NoviState {
 	longTermMemory: LongTermMemory[];
 	personality: PersonalityNote[];
 	lastSleepAtTick: number;
+	zoneTraces: Record<string, number>;
 }
 
 export interface DecideResult {

@@ -11,7 +11,11 @@ const STATE_PATH = join(__dirname, "..", "..", "..", "data", "state.json");
 export function loadOrCreateState(): NoviState {
 	if (existsSync(STATE_PATH)) {
 		const raw = readFileSync(STATE_PATH, "utf-8");
-		return JSON.parse(raw) as NoviState;
+		const parsed = JSON.parse(raw) as NoviState;
+		if (!parsed.zoneTraces) {
+			parsed.zoneTraces = {};
+		}
+		return parsed;
 	}
 
 	const initial: NoviState = {
@@ -25,7 +29,8 @@ export function loadOrCreateState(): NoviState {
 		shortTermMemory: [],
 		longTermMemory: [],
 		personality: [],
-		lastSleepAtTick: 0
+		lastSleepAtTick: 0,
+		zoneTraces: {}
 	};
 
 	saveState(initial);
