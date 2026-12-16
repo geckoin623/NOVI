@@ -35,10 +35,11 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 			const url = new URL(req.url, "http://localhost");
 			const beforeParam = url.searchParams.get("before");
 			const limitParam = url.searchParams.get("limit");
+			const actionParam = url.searchParams.get("action");
 			const before = beforeParam ? Number(beforeParam) : null;
 			const limit = limitParam ? Number(limitParam) : 30;
 			res.setHeader("Content-Type", "application/json");
-			res.end(JSON.stringify(readFeedLog(before, limit)));
+			res.end(JSON.stringify(readFeedLog(before, limit, actionParam)));
 			return;
 		}
 

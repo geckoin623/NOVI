@@ -44,7 +44,8 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		prevPage: "Newer",
 		nextPage: "Older",
 		pageOf: "Page",
-		loadingPage: "Loading…"
+		loadingPage: "Loading…",
+		allActions: "All actions"
 	},
 	de: {
 		engineUnreachable: "Engine nicht erreichbar. Läuft `npm run dev` in engine/?",
@@ -65,7 +66,8 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		prevPage: "Neuere",
 		nextPage: "Ältere",
 		pageOf: "Seite",
-		loadingPage: "Lädt…"
+		loadingPage: "Lädt…",
+		allActions: "Alle Aktionen"
 	}
 };
 
@@ -110,6 +112,7 @@ function App() {
 	const [hasMoreOlder, setHasMoreOlder] = useState(true);
 	const [loadingPage, setLoadingPage] = useState(false);
 	const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
+	const [actionFilter, setActionFilter] = useState<string>("");
 
 	useEffect(() => {
 		localStorage.setItem(LANG_STORAGE_KEY, lang);
@@ -193,7 +196,8 @@ function App() {
 		);
 	}
 
-	const livePage = [...state.shortTermMemory].slice(-FEED_PAGE_SIZE).reverse();
+	const filteredLive = actionFilter ? state.shortTermMemory.filter((e) => e.action === actionFilter) : state.shortTermMemory;
+	const livePage = [...filteredLive].slice(-FEED_PAGE_SIZE).reverse();
 	const currentFeedPage = pageIndex === 0 ? livePage : (archivedPages[pageIndex - 1] ?? []);
 	const zoneName = (zoneId: string) => ZONE_NAMES[lang][zoneId] ?? zoneId;
 	const actionLabel = (action: string) => ACTION_LABELS[lang][action] ?? action;
@@ -215,7 +219,7 @@ function App() {
 		if (oldestShown == null || loadingPage) return;
 		setLoadingPage(true);
 		try {
-			const { entries, hasMore } = await fetchOlderFeed(oldestShown, FEED_PAGE_SIZE);
+			const { entries, hasMore } = await fetchOlderFeed(oldestShown, FEED_PAGE_SIZE, actionFilter || null);
 			if (entries.length === 0) {
 				setHasMoreOlder(false);
 			} else {
@@ -228,6 +232,13 @@ function App() {
 		} finally {
 			setLoadingPage(false);
 		}
+	};
+
+	const handleFilterChange = (action: string) => {
+		setActionFilter(action);
+		setArchivedPages([]);
+		setPageIndex(0);
+		setHasMoreOlder(true);
 	};
 
 	const handleDeleteMessage = async (id: string) => {
@@ -305,6 +316,14 @@ function App() {
 
 			<section className="panel">
 				<h2>{t.feed}</h2>
+				<select className="feed-filter" value={actionFilter} onChange={(e) => handleFilterChange(e.target.value)}>
+					<option value="">{t.allActions}</option>
+					{Object.keys(ACTION_LABELS[lang]).map((action) => (
+						<option key={action} value={action}>
+							{actionLabel(action)}
+						</option>
+					))}
+				</select>
 				<ul className="feed">
 					{currentFeedPage.map((entry) => (
 						<li key={entry.tick}>

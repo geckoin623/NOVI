@@ -32,8 +32,14 @@ export async function setTickInterval(seconds: number): Promise<number> {
 	return data.tickIntervalSeconds;
 }
 
-export async function fetchOlderFeed(beforeTick: number, limit = 30): Promise<{ entries: MemoryEntry[]; hasMore: boolean }> {
-	const res = await fetch(`${ENGINE_URL}/feed?before=${beforeTick}&limit=${limit}`);
+export async function fetchOlderFeed(
+	beforeTick: number,
+	limit = 30,
+	action?: string | null
+): Promise<{ entries: MemoryEntry[]; hasMore: boolean }> {
+	const params = new URLSearchParams({ before: String(beforeTick), limit: String(limit) });
+	if (action) params.set("action", action);
+	const res = await fetch(`${ENGINE_URL}/feed?${params.toString()}`);
 	if (!res.ok) {
 		throw new Error(`Engine responded with ${res.status}`);
 	}

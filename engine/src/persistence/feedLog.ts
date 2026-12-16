@@ -29,13 +29,19 @@ export function seedFeedLogIfMissing(state: NoviState): void {
 	writeFileSync(FEED_LOG_PATH, lines.length > 0 ? `${lines}\n` : "", "utf-8");
 }
 
-export function readFeedLog(beforeTick: number | null, limit: number): { entries: MemoryEntry[]; hasMore: boolean } {
+export function readFeedLog(
+	beforeTick: number | null,
+	limit: number,
+	action?: string | null
+): { entries: MemoryEntry[]; hasMore: boolean } {
 	if (!existsSync(FEED_LOG_PATH)) {
 		return { entries: [], hasMore: false };
 	}
 	const lines = readFileSync(FEED_LOG_PATH, "utf-8").split("\n").filter(Boolean);
 	const all: MemoryEntry[] = lines.map((l) => JSON.parse(l));
-	const filtered = beforeTick == null ? all : all.filter((e) => e.tick < beforeTick);
+	const filtered = all
+		.filter((e) => (beforeTick == null ? true : e.tick < beforeTick))
+		.filter((e) => (action ? e.action === action : true));
 	const slice = filtered.slice(Math.max(0, filtered.length - limit));
 	return { entries: slice, hasMore: filtered.length > slice.length };
 }
