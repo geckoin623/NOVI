@@ -3,11 +3,25 @@ import { z } from "zod";
 import type { NoviState, SleepResult } from "../types.js";
 import { shortTermMemorySinceLastSleep } from "./memory.js";
 
+const MAX_SUMMARY_LENGTH = 400;
+
+// The model is asked to stay under the limit but sometimes runs over — cutting at the last
+// word boundary (instead of a hard character cut) avoids leaving a memory sliced mid-word.
+function truncateAtWord(s: string, max: number): string {
+	if (s.length <= max) return s;
+	const cut = s.slice(0, max);
+	const lastSpace = cut.lastIndexOf(" ");
+	return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd() + "…";
+}
+
+const truncated = z.string().transform((s) => truncateAtWord(s, MAX_SUMMARY_LENGTH));
+
 const SleepSchema = z.object({
 	promotedSummaries: z
-		.array(z.object({ summary: z.string().max(200), summaryDe: z.string().max(200) }))
-		.max(5),
-	personalityNote: z.object({ note: z.string().max(200), noteDe: z.string().max(200) }).nullable()
+		.array(z.object({ summary: truncated, summaryDe: truncated }))
+		.default([])
+		.transform((arr) => arr.slice(0, 5)),
+	personalityNote: z.object({ note: truncated, noteDe: truncated }).nullable().default(null)
 });
 
 const SYSTEM_PROMPT = `You are the sleep process of N-0, an entity living in Novi.
@@ -28,8 +42,8 @@ const SLEEP_TOOL = {
 				items: {
 					type: "object",
 					properties: {
-						summary: { type: "string", description: "Short, first-person long-term memory summary, in English." },
-						summaryDe: { type: "string", description: "The same summary, naturally rendered in German." }
+						summary: { type: "string", description: "First-person long-term memory summary, in English. 1-2 sentences, under 400 characters." },
+						summaryDe: { type: "string", description: "The same summary, naturally rendered in German. Under 400 characters." }
 					},
 					required: ["summary", "summaryDe"]
 				},
@@ -38,8 +52,8 @@ const SLEEP_TOOL = {
 			personalityNote: {
 				type: ["object", "null"],
 				properties: {
-					note: { type: "string", description: "A short note on a lasting personality shift, in English." },
-					noteDe: { type: "string", description: "The same note, naturally rendered in German." }
+					note: { type: "string", description: "A short note on a lasting personality shift, in English. 1-2 sentences, under 400 characters." },
+					noteDe: { type: "string", description: "The same note, naturally rendered in German. Under 400 characters." }
 				},
 				description: "A short note on a lasting personality shift in both languages, or null if nothing has genuinely changed."
 			}
@@ -63,7 +77,7 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 
 	const response = await client.messages.create({
 		model: "claude-haiku-4-5-20251001",
-		max_tokens: 512,
+		max_tokens: 1024,
 		system: SYSTEM_PROMPT,
 		tools: [SLEEP_TOOL],
 		tool_choice: { type: "tool", name: "sleep" },
@@ -79,8 +93,14 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 
 	const toolUse = response.content.find((b) => b.type === "tool_use");
 	if (!toolUse || toolUse.type !== "tool_use") {
-		throw new Error("Model did not return a tool_use block for sleep().");
+		console.error("[novi] sleep(): model did not return a tool_use block, skipping promotion for this cycle.");
+		return { promotedSummaries: [], personalityNote: null };
 	}
 
-	return SleepSchema.parse(toolUse.input);
+	const parsed = SleepSchema.safeParse(toolUse.input);
+	if (!parsed.success) {
+		console.error("[novi] sleep(): malformed tool input, skipping promotion for this cycle.", parsed.error.issues);
+		return { promotedSummaries: [], personalityNote: null };
+	}
+	return parsed.data;
 }
