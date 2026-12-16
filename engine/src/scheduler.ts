@@ -14,8 +14,18 @@ export interface SchedulerOptions {
 	client: Anthropic;
 }
 
-export function startScheduler(state: NoviState, options: SchedulerOptions): NodeJS.Timeout {
-	const { tickIntervalSeconds, ticksPerSleep, client } = options;
+export interface SchedulerController {
+	getTickIntervalSeconds: () => number;
+	setTickIntervalSeconds: (seconds: number) => void;
+}
+
+export const MIN_TICK_INTERVAL_SECONDS = 5;
+export const MAX_TICK_INTERVAL_SECONDS = 600;
+
+export function startScheduler(state: NoviState, options: SchedulerOptions): SchedulerController {
+	const { ticksPerSleep, client } = options;
+	let tickIntervalSeconds = options.tickIntervalSeconds;
+	let timer: NodeJS.Timeout;
 
 	const tick = async () => {
 		try {
@@ -25,8 +35,23 @@ export function startScheduler(state: NoviState, options: SchedulerOptions): Nod
 		}
 	};
 
+	const scheduleTimer = () => {
+		timer = setInterval(tick, tickIntervalSeconds * 1000);
+	};
+
 	void tick();
-	return setInterval(tick, tickIntervalSeconds * 1000);
+	scheduleTimer();
+
+	return {
+		getTickIntervalSeconds: () => tickIntervalSeconds,
+		setTickIntervalSeconds: (seconds: number) => {
+			const clamped = Math.min(MAX_TICK_INTERVAL_SECONDS, Math.max(MIN_TICK_INTERVAL_SECONDS, seconds));
+			if (clamped === tickIntervalSeconds) return;
+			tickIntervalSeconds = clamped;
+			clearInterval(timer);
+			scheduleTimer();
+		}
+	};
 }
 
 async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: number): Promise<void> {

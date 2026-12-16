@@ -57,6 +57,97 @@ h2 {
 	margin: 6px 0 0;
 }
 
+.stat-row {
+	display: grid;
+	grid-template-columns: 56px 1fr 44px;
+	align-items: center;
+	gap: 10px;
+	margin-top: 8px;
+	font-family: var(--mono);
+	font-size: 12px;
+}
+
+.stat-label {
+	opacity: 0.6;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+	font-size: 11px;
+}
+
+.stat-track {
+	position: relative;
+	height: 8px;
+	background: #1d1d2b;
+	border-radius: 4px;
+	overflow: hidden;
+}
+
+.stat-track-bipolar {
+	background: #1d1d2b;
+}
+
+.stat-track-center {
+	position: absolute;
+	left: 50%;
+	top: -2px;
+	bottom: -2px;
+	width: 2px;
+	background: #44445a;
+	z-index: 1;
+}
+
+.stat-fill {
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	border-radius: 4px;
+	transition: width 0.4s ease, left 0.4s ease;
+}
+
+.stat-fill-mood-pos {
+	background: #38f7bd;
+}
+
+.stat-fill-mood-neg {
+	background: #7c3aed;
+}
+
+.stat-fill-energy-pos {
+	background: var(--accent);
+}
+
+.stat-fill-energy-neg {
+	background: #f59e0b;
+}
+
+.stat-value {
+	text-align: right;
+	opacity: 0.7;
+}
+
+.speed-control {
+	display: grid;
+	grid-template-columns: 56px 1fr 56px;
+	align-items: center;
+	gap: 10px;
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	padding: 14px 20px;
+	font-family: var(--mono);
+	font-size: 12px;
+}
+
+.speed-control input[type="range"] {
+	width: 100%;
+	accent-color: var(--accent);
+}
+
+.speed-control .stat-value {
+	text-align: left;
+}
+
 .status-message {
 	max-width: 480px;
 	margin: 80px auto;
@@ -173,4 +264,47 @@ h2 {
 	color: var(--accent);
 	border-color: var(--accent-dim);
 	opacity: 1;
+}
+
+.world-view {
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 10px;
+	padding: 12px;
+}
+
+.world-svg {
+	width: 100%;
+	height: auto;
+	display: block;
+}
+
+.world-zone {
+	fill: #1d1d2b;
+	stroke: var(--border);
+	stroke-width: 0.5;
+	transition: r 0.4s ease, fill 0.4s ease;
+}
+
+.world-zone-active {
+	fill: #20202f;
+	stroke: var(--accent-dim);
+}
+
+.world-zone-label {
+	fill: var(--text);
+	opacity: 0.6;
+	font-family: var(--mono);
+	font-size: 3.2px;
+	text-transform: uppercase;
+	letter-spacing: 0.5px;
+}
+
+.world-entity,
+.world-entity-glow {
+	transition: cx 1.2s ease, cy 1.2s ease, fill 0.8s ease, r 0.8s ease;
+}
+
+.world-entity {
+	filter: drop-shadow(0 0 3px currentColor);
 }

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { fetchState } from "./api";
+import { fetchState, fetchTickInterval, setTickInterval } from "./api";
 import type { NoviState } from "./types";
+import { WorldView } from "./WorldView";
 
 const POLL_INTERVAL_MS = 5000;
 const LANG_STORAGE_KEY = "novi-lang";
@@ -19,14 +20,17 @@ const ACTION_LABELS: Record<Lang, Record<string, string>> = {
 
 const ZONE_NAMES: Record<Lang, Record<string, string>> = {
 	en: { "the-drift": "The Drift", "the-signal-field": "The Signal Field", "the-hollow": "The Hollow" },
-	de: { "the-drift": "Die Schwebe", "the-signal-field": "Das Signalfeld", "the-hollow": "Die Höhlung" }
+	de: { "the-drift": "Draußen", "the-signal-field": "Das Signalfeld", "the-hollow": "Die Höhle" }
 };
 
 const TEXT: Record<Lang, Record<string, string>> = {
 	en: {
 		engineUnreachable: "Engine unreachable. Is `npm run dev` running in engine/?",
 		connecting: "Connecting to Novi…",
+		mood: "mood",
+		energy: "energy",
 		needs: "Needs",
+		speed: "Tick speed",
 		feed: "Feed",
 		noMemories: "No memories yet.",
 		longTerm: "Long-term memory",
@@ -37,7 +41,10 @@ const TEXT: Record<Lang, Record<string, string>> = {
 	de: {
 		engineUnreachable: "Engine nicht erreichbar. Läuft `npm run dev` in engine/?",
 		connecting: "Verbinde mit Novi…",
+		mood: "Stimmung",
+		energy: "Energie",
 		needs: "Bedürfnisse",
+		speed: "Tick-Tempo",
 		feed: "Feed",
 		noMemories: "Noch keine Erinnerungen.",
 		longTerm: "Langzeitgedächtnis",
@@ -59,14 +66,56 @@ function Bar({ label, value }: { label: string; value: number }) {
 	);
 }
 
+function BipolarBar({ label, value, variant }: { label: string; value: number; variant: "mood" | "energy" }) {
+	const clamped = Math.max(-1, Math.min(1, value));
+	const magnitude = Math.abs(clamped) * 50;
+	const positive = clamped >= 0;
+	return (
+		<div className="stat-row">
+			<span className="stat-label">{label}</span>
+			<div className="stat-track stat-track-bipolar">
+				<div className="stat-track-center" />
+				<div
+					className={`stat-fill stat-fill-bipolar stat-fill-${variant}-${positive ? "pos" : "neg"}`}
+					style={{ width: `${magnitude}%`, left: positive ? "50%" : `${50 - magnitude}%` }}
+				/>
+			</div>
+			<span className="stat-value">{value.toFixed(2)}</span>
+		</div>
+	);
+}
+
 function App() {
 	const [state, setState] = useState<NoviState | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_STORAGE_KEY) as Lang) ?? "de");
+	const [tickSeconds, setTickSeconds] = useState<number | null>(null);
 
 	useEffect(() => {
 		localStorage.setItem(LANG_STORAGE_KEY, lang);
 	}, [lang]);
+
+	useEffect(() => {
+		let cancelled = false;
+		fetchTickInterval()
+			.then((seconds) => {
+				if (!cancelled) setTickSeconds(seconds);
+			})
+			.catch(() => {});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
+
+	const handleSpeedCommit = async (seconds: number) => {
+		setTickSeconds(seconds);
+		try {
+			const confirmed = await setTickInterval(seconds);
+			setTickSeconds(confirmed);
+		} catch {
+			// engine unreachable; local polling will surface the error state
+		}
+	};
 
 	const t = TEXT[lang];
 
@@ -134,9 +183,36 @@ function App() {
 			<header>
 				<h1>{state.name}</h1>
 				<p className="subtitle">
-					tick {state.tick} · {zoneName(state.zoneId)} · mood {state.feelings.mood.toFixed(2)} · energy {state.feelings.energy.toFixed(2)}
+					tick {state.tick} · {zoneName(state.zoneId)}
 				</p>
+				<BipolarBar label={t.mood} value={state.feelings.mood} variant="mood" />
+				<BipolarBar label={t.energy} value={state.feelings.energy} variant="energy" />
 			</header>
+
+			<div className="speed-control">
+				<span className="stat-label">{t.speed}</span>
+				<input
+					type="range"
+					min={5}
+					max={600}
+					step={5}
+					value={tickSeconds ?? 60}
+					onChange={(e) => setTickSeconds(Number(e.target.value))}
+					onMouseUp={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
+					onTouchEnd={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
+					onKeyUp={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
+				/>
+				<span className="stat-value">
+					{tickSeconds == null ? "…" : tickSeconds < 60 ? `${tickSeconds}s` : `${(tickSeconds / 60).toFixed(tickSeconds % 60 === 0 ? 0 : 1)}min`}
+				</span>
+			</div>
+
+			<WorldView
+				zoneId={state.zoneId}
+				mood={state.feelings.mood}
+				energy={state.feelings.energy}
+				zoneLabel={zoneName}
+			/>
 
 			<section className="panel">
 				<h2>{t.needs}</h2>

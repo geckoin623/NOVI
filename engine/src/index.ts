@@ -18,5 +18,5 @@ const state = loadOrCreateState();
 
 console.log(`[novi] ${state.name} resuming at tick ${state.tick} in ${state.zoneId}.`);
 
-startServer(() => state, port);
-startScheduler(state, { tickIntervalSeconds, ticksPerSleep, client });
+const scheduler = startScheduler(state, { tickIntervalSeconds, ticksPerSleep, client });
+startServer(() => state, port, scheduler);
