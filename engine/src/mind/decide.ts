@@ -49,10 +49,10 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 	};
 
 	const response = await client.messages.create({
-		model: "claude-sonnet-5",
+		model: "claude-haiku-4-5-20251001",
 		max_tokens: 512,
-		system: SYSTEM_PROMPT,
-		tools: [DECIDE_TOOL],
+		system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+		tools: [{ ...DECIDE_TOOL, cache_control: { type: "ephemeral" } }],
 		tool_choice: { type: "tool", name: "decide" },
 		messages: [
 			{
