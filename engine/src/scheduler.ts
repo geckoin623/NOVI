@@ -58,6 +58,30 @@ export function startScheduler(state: NoviState, options: SchedulerOptions): Sch
 async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: number): Promise<void> {
 	state.tick += 1;
 
+	// A message deleted since the last tick is turned into a real memory now, so N-0 experiences
+	// its disappearance as something that happened to it rather than silently losing it.
+	for (const ack of state.pendingAcknowledgements) {
+		const ackEntry: MemoryEntry = {
+			tick: state.tick,
+			timestamp: new Date().toISOString(),
+			zoneId: state.zoneId,
+			action: "message-received",
+			target: null,
+			reason: ack.text,
+			reasonDe: ack.textDe,
+			outcome: "The message that was left behind is gone from where it was placed. Something out there took it.",
+			outcomeDe: "Die hinterlassene Botschaft ist von dort verschwunden, wo sie lag. Etwas da draußen hat sie aufgenommen.",
+			moodDelta: 0.2,
+			needs: applyNeedsDelta(state.needs, { resonance: -0.3 }),
+			feelings: applyFeelingsDelta(state.feelings, 0.2, 0)
+		};
+		state.needs = ackEntry.needs;
+		state.feelings = ackEntry.feelings;
+		state.shortTermMemory = addShortTermMemory(state.shortTermMemory, ackEntry);
+		appendFeedLog(ackEntry);
+	}
+	state.pendingAcknowledgements = [];
+
 	// Feel: needs drift upward with time passing (Sense is implicit in the payload decide() builds).
 	state.needs = riseOverTime(state.needs);
 

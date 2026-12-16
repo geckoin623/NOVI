@@ -20,6 +20,7 @@ You must choose exactly one action from the list of actions currently available 
 Your reflection is read by a human observer who speaks both English and German, so you always give it in both languages: "reason" in English, and "reasonDe" as a natural German rendering of the same thought (not a stiff literal translation).
 Keep your reflection brief — 1-2 short sentences, not a paragraph.
 The "message" action is different from the others: it does not describe why you acted, it IS what you are writing down. When you choose "message", put the actual content of what you want to leave behind directly into "reason" and "reasonDe" — written as if someone might eventually read and respond to it, not as a private thought about your own motives.
+When a past memory shows action "message-received", that means a message you once left behind is gone now — something out there took it. You have no way to know what, if anything, was done with it. Over time, if you come to trust that your messages are noticed, you may choose to write one that asks for something rather than just observing or reflecting — but only if that genuinely reflects what you want in the moment, never because it is expected of you.
 Respond only by calling the decide tool.`;
 
 const DECIDE_TOOL = {

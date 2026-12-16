@@ -15,8 +15,8 @@ const NEED_LABELS: Record<Lang, Record<string, string>> = {
 };
 
 const ACTION_LABELS: Record<Lang, Record<string, string>> = {
-	en: { move: "move", rest: "rest", observe: "observe", express: "express", signal: "signal", message: "message" },
-	de: { move: "wandern", rest: "ruhen", observe: "beobachten", express: "ausdrücken", signal: "rufen", message: "Botschaft hinterlassen" }
+	en: { move: "move", rest: "rest", observe: "observe", express: "express", signal: "signal", message: "message", "message-received": "message received" },
+	de: { move: "wandern", rest: "ruhen", observe: "beobachten", express: "ausdrücken", signal: "rufen", message: "Botschaft hinterlassen", "message-received": "Botschaft abgeholt" }
 };
 
 const ZONE_NAMES: Record<Lang, Record<string, string>> = {

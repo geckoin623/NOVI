@@ -46,6 +46,10 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 		if (req.url?.startsWith("/messages/") && req.method === "DELETE") {
 			const id = decodeURIComponent(req.url.slice("/messages/".length));
 			const state = getState();
+			const deleted = state.messages.find((m) => m.id === id);
+			if (deleted) {
+				state.pendingAcknowledgements = [...state.pendingAcknowledgements, { text: deleted.text, textDe: deleted.textDe }];
+			}
 			state.messages = state.messages.filter((m) => m.id !== id);
 			saveState(state);
 			res.statusCode = 204;

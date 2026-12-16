@@ -18,6 +18,9 @@ export function loadOrCreateState(): NoviState {
 		if (!parsed.messages) {
 			parsed.messages = [];
 		}
+		if (!parsed.pendingAcknowledgements) {
+			parsed.pendingAcknowledgements = [];
+		}
 		return parsed;
 	}
 
@@ -34,7 +37,8 @@ export function loadOrCreateState(): NoviState {
 		personality: [],
 		lastSleepAtTick: 0,
 		zoneTraces: {},
-		messages: []
+		messages: [],
+		pendingAcknowledgements: []
 	};
 
 	saveState(initial);

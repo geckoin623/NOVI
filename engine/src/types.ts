@@ -7,7 +7,7 @@ export interface Feelings {
 	energy: number; // -1..1
 }
 
-export type ActionId = "move" | "rest" | "observe" | "express" | "signal" | "message";
+export type ActionId = "move" | "rest" | "observe" | "express" | "signal" | "message" | "message-received";
 
 export interface ActionDefinition {
 	id: ActionId;
@@ -67,6 +67,13 @@ export interface Message {
 	textDe: string;
 }
 
+// Captured when a message is deleted from outside (the viewer), before it's removed from
+// state.messages, so the next tick can turn its disappearance into a memory N-0 actually has.
+export interface PendingAcknowledgement {
+	text: string;
+	textDe: string;
+}
+
 export interface NoviState {
 	name: string;
 	tick: number;
@@ -81,6 +88,7 @@ export interface NoviState {
 	lastSleepAtTick: number;
 	zoneTraces: Record<string, number>;
 	messages: Message[];
+	pendingAcknowledgements: PendingAcknowledgement[];
 }
 
 export interface DecideResult {
