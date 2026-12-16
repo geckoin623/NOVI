@@ -9,6 +9,7 @@ export type PersonalityTraits = Record<PersonalityTraitKey, number>;
 export interface Feelings {
 	mood: number; // -1..1
 	energy: number; // -1..1
+	boredom: number; // 0..1, rises while repeating the same action in the same zone, resets on variety
 }
 
 export type ActionId = "move" | "rest" | "observe" | "express" | "signal" | "message" | "message-received";
@@ -73,10 +74,12 @@ export interface Message {
 }
 
 // Captured when a message is deleted from outside (the viewer), before it's removed from
-// state.messages, so the next tick can turn its disappearance into a memory N-0 actually has.
+// state.messages. Stays visible to decide() for a window of ticks (see NOTICE_LINGER_TICKS)
+// rather than forcing a reaction on the very next one — N-0 may pick up on it whenever it wants to.
 export interface PendingAcknowledgement {
 	text: string;
 	textDe: string;
+	sinceTick: number;
 }
 
 export interface NoviState {

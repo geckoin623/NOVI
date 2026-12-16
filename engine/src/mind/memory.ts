@@ -5,6 +5,11 @@ const MAX_SHORT_TERM = 200;
 const MAX_LONG_TERM = 24;
 const MIN_SAMPLES_FOR_INSIGHT = 3;
 
+// How much boredom one additional repeat of the same action in the same zone adds (caps at 1 after 10 repeats).
+const BOREDOM_STEP = 0.1;
+// How much of a positive moodDelta boredom can cancel out, at boredom 1 (never fully zeroes the reward).
+export const BOREDOM_DAMPEN_MAX = 0.85;
+
 export interface ZoneEffectInsight {
 	action: ActionId;
 	zoneId: string;
@@ -27,6 +32,25 @@ export function shortTermMemorySinceLastSleep(state: NoviState): MemoryEntry[] {
 
 export function recentMemories(state: NoviState, count: number): MemoryEntry[] {
 	return state.shortTermMemory.slice(-count);
+}
+
+// Counts how many times, immediately before now, the same action was resolved in the same zone —
+// i.e. how many times in a row (including this one) N-0 has just done the same thing in the same place.
+function repetitionStreak(history: MemoryEntry[], action: ActionId, zoneId: string): number {
+	let streak = 1;
+	for (let i = history.length - 1; i >= 0; i--) {
+		const m = history[i];
+		if (m.action === action && m.zoneId === zoneId) streak++;
+		else break;
+	}
+	return streak;
+}
+
+// Boredom reflects habituation: the first time an action resolves somewhere it's fresh (0), and it
+// climbs with every immediate repeat, so routine stops paying off as well as it used to.
+export function computeBoredom(history: MemoryEntry[], action: ActionId, zoneId: string): number {
+	const repeats = repetitionStreak(history, action, zoneId) - 1;
+	return Math.min(1, repeats * BOREDOM_STEP);
 }
 
 // Derives what N-0 has empirically noticed about how actions felt in each zone,

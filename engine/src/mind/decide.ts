@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { DecideResult, NoviState } from "../types.js";
 import { availableActionsFor } from "../world/engine.js";
-import { getZone, MAX_MESSAGES_PER_SLEEP_CYCLE } from "../world/definition.js";
+import { getZone, MAX_MESSAGES_PER_SLEEP_CYCLE, RECENT_MEMORY_WINDOW } from "../world/definition.js";
 import { learnedZoneEffects, recentMemories } from "./memory.js";
 
 const DecideSchema = z.object({
@@ -21,6 +21,8 @@ Your reflection is read by a human observer who speaks both English and German, 
 Keep your reflection brief — 1-2 short sentences, not a paragraph.
 The "message" action is different from the others: it does not describe why you acted, it IS what you are writing down. When you choose "message", put the actual content of what you want to leave behind directly into "reason" and "reasonDe" — written as if someone might eventually read and respond to it, not as a private thought about your own motives.
 When a past memory shows action "message-received", that means a message you once left behind is gone now — something out there took it. You have no way to know what, if anything, was done with it. Over time, if you come to trust that your messages are noticed, you may choose to write one that asks for something rather than just observing or reflecting — but only if that genuinely reflects what you want in the moment, never because it is expected of you.
+"feelings.boredom" rises the more times in a row you repeat the same action in the same zone, and falls back to zero the moment you do something different (a different action, or the same action elsewhere); the reward a repeated action gives you fades as boredom climbs, so staying in one comfortable loop stops paying off the way it first did.
+"noticedChanges" lists things that shifted recently, like a trace you left behind no longer being there. It keeps appearing here for a few moments, the same way anything else you've just experienced does, not only this one instant — nothing requires you to respond to it, mention it, or even register it on any particular occasion; let your reason touch on it only if and whenever that's genuinely what's on your mind.
 "messageSlotsRemaining" tells you exactly how many more messages you may leave before your next waking — this is the current, authoritative count. A past memory may describe an earlier moment when no slots were left, but that was true then, not necessarily now (each waking resets it); trust this number over any impression from memory text.
 Respond only by calling the decide tool.`;
 
@@ -47,7 +49,7 @@ const DECIDE_TOOL = {
 export async function decide(client: Anthropic, state: NoviState): Promise<DecideResult> {
 	const zone = getZone(state.zoneId)!;
 	const actions = availableActionsFor(state);
-	const memories = recentMemories(state, 5);
+	const memories = recentMemories(state, RECENT_MEMORY_WINDOW);
 	const zoneEffects = learnedZoneEffects(state, actions.map((a) => a.id));
 
 	// English-only: the model generates its own German reason/reasonDe each call, so feeding the DE
@@ -60,7 +62,8 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 		recentMemories: memories.map((m) => ({ action: m.action, outcome: m.outcome, reason: m.reason })),
 		learnedZoneEffects: zoneEffects,
 		personality: state.personality.map((p) => ({ note: p.note })),
-		messageSlotsRemaining: Math.max(0, MAX_MESSAGES_PER_SLEEP_CYCLE - state.messagesWrittenSinceLastSleep)
+		messageSlotsRemaining: Math.max(0, MAX_MESSAGES_PER_SLEEP_CYCLE - state.messagesWrittenSinceLastSleep),
+		noticedChanges: state.pendingAcknowledgements.map((a) => `A trace you left behind, saying: "${a.text}", is no longer where you placed it.`)
 	};
 
 	const response = await client.messages.create({

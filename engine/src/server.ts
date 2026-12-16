@@ -3,6 +3,8 @@ import type { NoviState } from "./types.js";
 import type { SchedulerController } from "./scheduler.js";
 import { readFeedLog } from "./persistence/feedLog.js";
 import { saveState } from "./persistence/store.js";
+import { applyNeedsDelta } from "./mind/needs.js";
+import { applyFeelingsDelta } from "./mind/feelings.js";
 
 function readBody(req: IncomingMessage): Promise<string> {
 	return new Promise((resolve, reject) => {
@@ -48,7 +50,10 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 			const state = getState();
 			const deleted = state.messages.find((m) => m.id === id);
 			if (deleted) {
-				state.pendingAcknowledgements = [...state.pendingAcknowledgements, { text: deleted.text, textDe: deleted.textDe }];
+				// Something real changed right now, independent of whether/when N-0 ever consciously notices it.
+				state.needs = applyNeedsDelta(state.needs, { resonance: -0.3 });
+				state.feelings = applyFeelingsDelta(state.feelings, 0.2, 0);
+				state.pendingAcknowledgements = [...state.pendingAcknowledgements, { text: deleted.text, textDe: deleted.textDe, sinceTick: state.tick }];
 			}
 			state.messages = state.messages.filter((m) => m.id !== id);
 			saveState(state);

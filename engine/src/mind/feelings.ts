@@ -8,7 +8,7 @@ function clampSigned(value: number): number {
 }
 
 export function initialFeelings(): Feelings {
-	return { mood: 0, energy: 0.5 };
+	return { mood: 0, energy: 0.5, boredom: 0 };
 }
 
 export function applyMoodDelta(feelings: Feelings, moodDelta: number): Feelings {

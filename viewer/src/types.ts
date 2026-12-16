@@ -16,7 +16,7 @@ export interface MemoryEntry {
 	outcomeDe: string;
 	moodDelta: number;
 	needs: Record<NeedKey, number>;
-	feelings: { mood: number; energy: number };
+	feelings: { mood: number; energy: number; boredom: number };
 }
 
 export interface LongTermMemory {
@@ -48,7 +48,7 @@ export interface NoviState {
 	lastTickAt: string | null;
 	zoneId: string;
 	needs: Record<NeedKey, number>;
-	feelings: { mood: number; energy: number };
+	feelings: { mood: number; energy: number; boredom: number };
 	personalityTraits: PersonalityTraits;
 	shortTermMemory: MemoryEntry[];
 	longTermMemory: LongTermMemory[];

@@ -35,6 +35,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		connecting: "Connecting to Novi…",
 		mood: "mood",
 		energy: "energy",
+		boredom: "boredom",
 		needs: "Needs",
 		speed: "Tick speed",
 		sleeping: "N-0 is asleep",
@@ -43,6 +44,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		feed: "Feed",
 		noMemories: "No memories yet.",
 		longTerm: "Long-term memory",
+		cycleEndedAt: "cycle ended at tick",
 		noLongTerm: "Nothing consolidated yet.",
 		newerDay: "Newer",
 		olderDay: "Older",
@@ -63,6 +65,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		connecting: "Verbinde mit Novi…",
 		mood: "Stimmung",
 		energy: "Energie",
+		boredom: "Langeweile",
 		needs: "Bedürfnisse",
 		speed: "Tick-Tempo",
 		sleeping: "N-0 schläft gerade",
@@ -71,6 +74,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		feed: "Feed",
 		noMemories: "Noch keine Erinnerungen.",
 		longTerm: "Langzeitgedächtnis",
+		cycleEndedAt: "Zyklus endete bei Tick",
 		noLongTerm: "Noch nichts verfestigt.",
 		newerDay: "Neuere",
 		olderDay: "Ältere",
@@ -89,28 +93,25 @@ const TEXT: Record<Lang, Record<string, string>> = {
 };
 
 interface LongTermDay {
-	date: Date;
+	cycleEndTick: number;
 	entries: LongTermMemory[];
 }
 
-// Groups by calendar day, newest day first; entries within a day stay newest first too.
+// Groups by Novi's own day — one sleep cycle — rather than the real calendar day, since all
+// memories promoted during the same sleep share that sleep's tick as createdAtTick. Newest cycle first.
 function groupLongTermByDay(entries: LongTermMemory[]): LongTermDay[] {
-	const byDay = new Map<string, LongTermDay>();
+	const byCycle = new Map<number, LongTermDay>();
 	for (const entry of entries) {
-		const date = new Date(entry.timestamp);
-		const key = date.toDateString();
-		const existing = byDay.get(key);
+		const key = entry.createdAtTick;
+		const existing = byCycle.get(key);
 		if (existing) {
 			existing.entries.push(entry);
 		} else {
-			byDay.set(key, { date, entries: [entry] });
+			byCycle.set(key, { cycleEndTick: key, entries: [entry] });
 		}
 	}
-	const days = [...byDay.values()];
-	days.sort((a, b) => b.date.getTime() - a.date.getTime());
-	for (const day of days) {
-		day.entries.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
-	}
+	const days = [...byCycle.values()];
+	days.sort((a, b) => b.cycleEndTick - a.cycleEndTick);
 	return days;
 }
 
@@ -344,6 +345,7 @@ function App() {
 				)}
 				<BipolarBar label={t.mood} value={state.feelings.mood} variant="mood" />
 				<BipolarBar label={t.energy} value={state.feelings.energy} variant="energy" />
+				<Bar label={t.boredom} value={state.feelings.boredom} />
 			</header>
 
 			<div className="speed-control">
@@ -416,9 +418,10 @@ function App() {
 						<li key={entry.tick}>
 							<span className="feed-tick">#{entry.tick}</span>{" "}
 							<span className="feed-time">{new Date(entry.timestamp).toLocaleTimeString(lang === "de" ? "de-DE" : "en-US", { hour: "2-digit", minute: "2-digit" })}</span>{" "}
+							<span className="feed-zone">{zoneName(entry.zoneId)}</span>{" "}
 							<span className="feed-action">
 								{actionLabel(entry.action)}
-								{entry.target ? ` → ${zoneName(entry.target)}` : ""}
+								{entry.target && entry.action !== "move" ? ` → ${zoneName(entry.target)}` : ""}
 							</span>
 							<p className="feed-reason">"{lang === "de" ? entry.reasonDe : entry.reason}"</p>
 							<p className="feed-outcome">{lang === "de" ? entry.outcomeDe : entry.outcome}</p>
@@ -428,7 +431,7 @@ function App() {
 										.map(([key, value]) => `${NEED_LABELS[lang][key] ?? key} ${value.toFixed(2)}`)
 										.join(" · ")}
 									{" — "}
-									{t.mood} {entry.feelings.mood.toFixed(2)} · {t.energy} {entry.feelings.energy.toFixed(2)}
+									{t.mood} {entry.feelings.mood.toFixed(2)} · {t.energy} {entry.feelings.energy.toFixed(2)} · {t.boredom} {(entry.feelings.boredom ?? 0).toFixed(2)}
 								</p>
 							)}
 						</li>
@@ -452,7 +455,7 @@ function App() {
 				<h2>{t.longTerm}</h2>
 				{currentLongTermDay && (
 					<p className="day-card-label">
-						{currentLongTermDay.date.toLocaleDateString(lang === "de" ? "de-DE" : "en-US", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" })}
+						{t.cycleEndedAt} {currentLongTermDay.cycleEndTick}
 					</p>
 				)}
 				<ul className="longterm">

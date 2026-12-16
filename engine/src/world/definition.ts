@@ -36,6 +36,10 @@ export const ZONES: ZoneDefinition[] = [
 // How many "message" actions N-0 may resolve within a single sleep cycle (reset at each sleep).
 export const MAX_MESSAGES_PER_SLEEP_CYCLE = 3;
 
+// How many ticks back decide() can see at all — governs both recentMemories and how long a noticed
+// change (like a deleted message) stays visible, so nothing gets a special, longer memory than anything else.
+export const RECENT_MEMORY_WINDOW = 5;
+
 // Personality notes accumulate across the whole lifetime and are re-sent on every decide()/sleep()
 // call, so this is capped the same way long-term memory is, keeping only the most recent ones.
 export const MAX_PERSONALITY_NOTES = 10;

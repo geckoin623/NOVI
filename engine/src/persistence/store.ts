@@ -34,6 +34,9 @@ export function loadOrCreateState(): NoviState {
 		if (!parsed.personalityTraits) {
 			parsed.personalityTraits = initialPersonalityTraits();
 		}
+		if (typeof parsed.feelings.boredom !== "number") {
+			parsed.feelings.boredom = 0;
+		}
 		if (Array.isArray(parsed.longTermMemory)) {
 			for (const m of parsed.longTermMemory) {
 				if (typeof m.timestamp !== "string") {
