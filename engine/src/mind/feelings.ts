@@ -19,7 +19,7 @@ function clampSigned(value: number): number {
 }
 
 export function initialFeelings(): Feelings {
-	return { mood: 0, energy: 0.5, boredom: 0 };
+	return { mood: 0, energy: 0.5 };
 }
 
 // What time alone does to mood, whatever N-0 chooses: highs and lows fade, unmet needs and exhaustion weigh on it.

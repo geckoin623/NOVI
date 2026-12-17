@@ -1,4 +1,4 @@
-import type { ActionId, Experience, ExperienceSample, LongTermMemory, MemoryEntry, NeedKey, NoviState, PersonalityNote } from "../types.js";
+import type { ActionId, Experience, ExperienceSample, LongTermMemory, MemoryEntry, NoviState, PersonalityNote, PlaceBoundNeed } from "../types.js";
 import { MAX_PERSONALITY_NOTES } from "../world/definition.js";
 
 const MAX_SHORT_TERM = 200;
@@ -8,11 +8,13 @@ const MAX_SAMPLES_PER_EXPERIENCE = 10;
 // Needs creep up every tick anyway; a smaller average change than this isn't noticeable as an effect.
 const MIN_NOTICEABLE_NEED_CHANGE = 0.04;
 
-// How many recent actions boredom looks back on, so alternating between two habits can't reset it.
-const BOREDOM_WINDOW = 15;
-// Sum of squared shares of each action+zone in that window: five different things evenly vs. roughly one and a half.
-const VARIED_CONCENTRATION = 0.2;
-const MONOTONOUS_CONCENTRATION = 0.6;
+// How many recent actions count as familiar, so alternating between two habits can't make either feel fresh.
+const FAMILIARITY_WINDOW = 15;
+// Variety looks back further: whatever N-0 did this often within that many actions is routine and no change at all,
+// so cycling through a handful of habits doesn't count as variety.
+const ROUTINE_WINDOW = 40;
+const ROUTINE_REPEATS = 6;
+const PLACE_BOUND_NEEDS: PlaceBoundNeed[] = ["rest", "expression", "resonance"];
 // How much of a positive moodDelta familiarity can cancel out (never fully zeroes the reward).
 const FAMILIARITY_DAMPEN_MAX = 0.85;
 
@@ -21,7 +23,7 @@ export interface ZoneEffectInsight {
 	zoneId: string;
 	avgEnergyDelta: number | null;
 	avgMoodDelta: number | null;
-	avgNeedChange: Partial<Record<NeedKey, number>>; // only needs that noticeably moved; negative = eased
+	avgNeedChange: Partial<Record<PlaceBoundNeed, number>>; // only needs that noticeably moved; negative = eased
 	sampleSize: number;
 }
 
@@ -41,29 +43,24 @@ export function recentMemories(state: NoviState, count: number): MemoryEntry[] {
 	return state.shortTermMemory.slice(-count);
 }
 
-// The last things N-0 did, including the one just resolved.
-function recentPattern(history: MemoryEntry[], action: ActionId, zoneId: string): string[] {
-	const past = history.filter((m) => m.action !== "message-received").slice(-(BOREDOM_WINDOW - 1));
-	return [...past.map((m) => `${m.action}:${m.zoneId}`), `${action}:${zoneId}`];
+// How often N-0 already did this here within its last so many actions.
+function timesDone(history: MemoryEntry[], action: ActionId, zoneId: string, window: number): number {
+	const past = history.filter((m) => m.action !== "message-received").slice(-window);
+	return past.filter((m) => m.action === action && m.zoneId === zoneId).length;
 }
 
-// How monotonous the recent past was as a whole: 1 when it was all the same, still high when
-// alternating between just two things, 0 once it is spread over about five.
-export function computeBoredom(history: MemoryEntry[], action: ActionId, zoneId: string): number {
-	const counts = new Map<string, number>();
-	for (const key of recentPattern(history, action, zoneId)) counts.set(key, (counts.get(key) ?? 0) + 1);
-
-	let concentration = 0;
-	for (const count of counts.values()) concentration += (count / BOREDOM_WINDOW) ** 2;
-	return Math.min(1, Math.max(0, (concentration - VARIED_CONCENTRATION) / (MONOTONOUS_CONCENTRATION - VARIED_CONCENTRATION)));
+// How much the immediate past was already filled with this: 0 when it wasn't there, 1 when it took up half of it or more.
+export function familiarity(history: MemoryEntry[], action: ActionId, zoneId: string): number {
+	return Math.min(1, timesDone(history, action, zoneId, FAMILIARITY_WINDOW - 1) / (FAMILIARITY_WINDOW / 2));
 }
 
-// How much of its reward an action keeps: full when it's fresh, less the more it filled the recent
-// past — so breaking out of a routine feels good right away, even while boredom is still high.
-export function noveltyFactor(history: MemoryEntry[], action: ActionId, zoneId: string): number {
-	const key = `${action}:${zoneId}`;
-	const repeats = recentPattern(history, action, zoneId).filter((k) => k === key).length - 1;
-	const familiarity = Math.min(1, repeats / (BOREDOM_WINDOW / 2));
+// How much of a change this is, seen over a longer stretch: 1 when it's long not been done, 0 when it's part of the routine.
+export function freshness(history: MemoryEntry[], action: ActionId, zoneId: string): number {
+	return Math.max(0, 1 - timesDone(history, action, zoneId, ROUTINE_WINDOW) / ROUTINE_REPEATS);
+}
+
+// How much of its reward an action keeps the more familiar it is.
+export function noveltyFactor(familiarity: number): number {
 	return 1 - familiarity * FAMILIARITY_DAMPEN_MAX;
 }
 
@@ -86,8 +83,8 @@ export function addExperience(
 	moodDelta: number
 ): Experience {
 	const key = `${action}:${zoneId}`;
-	const needsDelta: ExperienceSample["needsDelta"] = { ...after.needs };
-	for (const need of Object.keys(after.needs) as NeedKey[]) needsDelta[need] = visibleChange(before.needs[need], after.needs[need], 0, 1);
+	const needsDelta: ExperienceSample["needsDelta"] = { rest: null, expression: null, resonance: null };
+	for (const need of PLACE_BOUND_NEEDS) needsDelta[need] = visibleChange(before.needs[need], after.needs[need], 0, 1);
 	const energyDelta = visibleChange(before.feelings.energy, after.feelings.energy, -1, 1);
 	const sample: ExperienceSample = { energyDelta, moodDelta, needsDelta };
 	return { ...experience, [key]: [...(experience[key] ?? []), sample].slice(-MAX_SAMPLES_PER_EXPERIENCE) };
@@ -125,8 +122,8 @@ export function learnedZoneEffects(state: NoviState, relevantActions: ActionId[]
 		const [action, zoneId] = key.split(":") as [ActionId, string];
 		if (samples.length < MIN_SAMPLES_FOR_INSIGHT || !relevantActions.includes(action)) continue;
 
-		const avgNeedChange: Partial<Record<NeedKey, number>> = {};
-		for (const need of Object.keys(state.needs) as NeedKey[]) {
+		const avgNeedChange: Partial<Record<PlaceBoundNeed, number>> = {};
+		for (const need of PLACE_BOUND_NEEDS) {
 			const avg = average(samples.map((s) => s.needsDelta[need]), 2);
 			if (avg !== null && Math.abs(avg) >= MIN_NOTICEABLE_NEED_CHANGE) avgNeedChange[need] = avg;
 		}

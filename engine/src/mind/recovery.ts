@@ -11,15 +11,15 @@ const MOOD_RETURN = 0.7;
 // The other needs build up slightly, far slower than awake, so N-0 wakes with some drive.
 const OTHER_NEEDS_RISE = 0.1;
 
-export function recoverFromSleep(needs: Needs, feelings: Feelings, sleptTicks: number): { needs: Needs; feelings: Feelings } {
+export function recoverFromSleep(needs: Needs, feelings: Feelings, sleptTicks: number, weights: Needs): { needs: Needs; feelings: Feelings } {
 	const share = clamp01(sleptTicks / SLEEP_TICKS_PER_CYCLE);
 	const rise = OTHER_NEEDS_RISE * share;
 	return {
 		needs: {
 			rest: needs.rest * (1 - REST_RELIEF * share),
-			drift: clamp01(needs.drift + rise),
-			expression: clamp01(needs.expression + rise),
-			resonance: clamp01(needs.resonance + rise)
+			variety: clamp01(needs.variety + rise * weights.variety),
+			expression: clamp01(needs.expression + rise * weights.expression),
+			resonance: clamp01(needs.resonance + rise * weights.resonance)
 		},
 		feelings: {
 			...feelings,

@@ -3,10 +3,10 @@ import type { DecideResult, MemoryEntry, NoviState } from "./types.js";
 import { resolveAction } from "./world/engine.js";
 import { RECENT_MEMORY_WINDOW } from "./world/definition.js";
 import { isSleepDue, lastTickOfCycle, toNoviTime } from "./world/time.js";
-import { riseOverTime, applyNeedsDelta } from "./mind/needs.js";
+import { riseOverTime, applyNeedsDelta, varietyRelief } from "./mind/needs.js";
 import { applyFeelingsDelta, settleMood } from "./mind/feelings.js";
-import { updatePersonalityTraits } from "./mind/personality.js";
-import { addExperience, addPersonalityNote, addShortTermMemory, computeBoredom, noveltyFactor, promoteToLongTerm } from "./mind/memory.js";
+import { needWeights, updatePersonalityTraits } from "./mind/personality.js";
+import { addExperience, addPersonalityNote, addShortTermMemory, familiarity, freshness, noveltyFactor, promoteToLongTerm } from "./mind/memory.js";
 import { decide } from "./mind/decide.js";
 import { sleep as dream } from "./mind/sleep.js";
 import { recoverFromSleep } from "./mind/recovery.js";
@@ -82,7 +82,7 @@ export function startScheduler(state: NoviState, options: SchedulerOptions): Sch
 }
 
 function wake(state: NoviState): void {
-	const recovered = recoverFromSleep(state.needs, state.feelings, state.tick - state.lastSleepAtTick);
+	const recovered = recoverFromSleep(state.needs, state.feelings, state.tick - state.lastSleepAtTick, needWeights(state.personalityTraits));
 	state.needs = recovered.needs;
 	state.feelings = recovered.feelings;
 	state.isAsleep = false;
@@ -96,8 +96,8 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	const before = { tick: state.tick, needs: state.needs, feelings: state.feelings };
 	state.tick += 1;
 
-	// Feel: needs drift upward with time passing (Sense is implicit in the payload decide() builds).
-	state.needs = riseOverTime(state.needs);
+	// Feel: needs grow with time passing, each as fast as N-0's personality makes it (Sense is implicit in the payload decide() builds).
+	state.needs = riseOverTime(state.needs, needWeights(state.personalityTraits));
 
 	// Decide: a deleted message stays in state.pendingAcknowledgements (and so in decide()'s
 	// "noticedChanges") for RECENT_MEMORY_WINDOW ticks — the same horizon as any other memory — so
@@ -120,14 +120,17 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 
 	// Habituation: what filled the recent past pays off less, so N-0 feels routine wearing thin
 	// instead of settling into a loop that never stops rewarding it.
-	const boredom = computeBoredom(state.shortTermMemory, decision.action, resolved.newZoneId);
 	// A sign is never routine, however familiar the watching that led to it.
-	const effectiveMoodDelta = resolved.moodDelta > 0 && !resolved.foundSignOnMessageId ? resolved.moodDelta * noveltyFactor(state.shortTermMemory, decision.action, resolved.newZoneId) : resolved.moodDelta;
+	const foundSign = resolved.foundSignOnMessageId !== undefined;
+	const familiar = foundSign ? 0 : familiarity(state.shortTermMemory, decision.action, resolved.newZoneId);
+	const fresh = foundSign ? 1 : freshness(state.shortTermMemory, decision.action, resolved.newZoneId);
+	const effectiveMoodDelta = resolved.moodDelta > 0 ? resolved.moodDelta * noveltyFactor(familiar) : resolved.moodDelta;
+	// A failed attempt is no change of anything.
+	const needsDelta = resolved.valid ? { ...resolved.needsDelta, variety: -varietyRelief(fresh) } : resolved.needsDelta;
 
 	// Apply consequences
-	state.needs = applyNeedsDelta(state.needs, resolved.needsDelta);
+	state.needs = applyNeedsDelta(state.needs, needsDelta);
 	state.feelings = applyFeelingsDelta(settleMood(state.feelings, state.needs), effectiveMoodDelta, resolved.energyDelta);
-	state.feelings = { ...state.feelings, boredom };
 	state.zoneId = resolved.newZoneId;
 	// A failed attempt teaches nothing about what the action itself does.
 	if (resolved.valid) {

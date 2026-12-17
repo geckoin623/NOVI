@@ -8,6 +8,10 @@ Architektur-Prinzip: getrennte Systeme **Geist** (N-0: Bedürfnisse, Gefühle, E
 
 Novi hat ein eigenes Zeitsystem: **1 Zyklus = 200 Ticks** (140 wach, 60 Schlaf), definiert in `engine/src/world/time.ts`. Echte Uhrzeiten kommen weder im Zustand noch in Prompts oder im Viewer vor. Ist die Engine aus, steht Novis Zeit still – N-0 bekommt davon nichts mit. `TICK_INTERVAL_SECONDS` und der Tempo-Regler bestimmen nur von außen, wie schnell die Ticks laufen.
 
+## Bedürfnisse und Persönlichkeit
+
+N-0 hat vier Bedürfnisse: Ruhe, Abwechslung, Ausdruck und Resonanz. Abwechslung wird nur durch Neues gestillt, also durch etwas, das N-0 länger nicht oder an einem anderen Ort getan hat. Wie schnell ein Bedürfnis wächst, hängt vom passenden Charakterzug ab (`needWeights` in `engine/src/mind/personality.ts`): Gelassenheit → Ruhe, Neugier → Abwechslung, Ausdruckskraft → Ausdruck, Geselligkeit → Resonanz. Gemessen wird am Durchschnitt aller Züge, die Persönlichkeit verteilt den Antrieb also nur um.
+
 ## Gebilde
 
 Drückt N-0 sich aus, entsteht ein **Gebilde**: etwas Eigenes mit Namen und Gestalt, das in der Zone bleibt. N-0 kann es dort umformen oder endgültig auflösen und beim Beobachten wieder darauf stoßen. Jede Zone fasst höchstens 4 Gebilde (`MAX_CREATIONS_PER_ZONE` in `engine/src/world/definition.ts`).

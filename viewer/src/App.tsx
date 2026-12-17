@@ -32,8 +32,8 @@ type Lang = "de" | "en";
 type SectionId = "creations" | "messages" | "feed" | "longTerm" | "personality";
 
 const NEED_LABELS: Record<Lang, Record<string, string>> = {
-	en: { rest: "rest", drift: "drift", expression: "expression", resonance: "resonance" },
-	de: { rest: "Ruhe", drift: "Bewegung", expression: "Ausdruck", resonance: "Resonanz" }
+	en: { rest: "rest", variety: "variety", drift: "drift", expression: "expression", resonance: "resonance" },
+	de: { rest: "Ruhe", variety: "Abwechslung", drift: "Bewegung", expression: "Ausdruck", resonance: "Resonanz" }
 };
 
 const TRAIT_LABELS: Record<Lang, Record<PersonalityTraitKey, string>> = {
@@ -418,11 +418,11 @@ function App() {
 		}
 	};
 
-	// Older feed entries may predate boredom.
+	// Only older feed entries still carry boredom; today it is the need for variety.
 	const feelingGauges = ({ mood, energy, boredom }: MemoryEntry["feelings"]) => [
 		moodGauge(t.mood, mood),
 		energyGauge(t.energy, energy),
-		boredomGauge(t.boredom, boredom ?? 0)
+		...(boredom === undefined ? [] : [boredomGauge(t.boredom, boredom)])
 	];
 	const needGauges = (needs: MemoryEntry["needs"]) => Object.entries(needs).map(([key, value]) => needGauge(key, NEED_LABELS[lang][key] ?? key, value));
 

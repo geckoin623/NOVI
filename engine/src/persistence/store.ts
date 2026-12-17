@@ -20,6 +20,20 @@ function dropRealWorldTime(state: NoviState & LegacyTimeFields): void {
 	}
 }
 
+// Boredom used to be a feeling beside a need to drift; both became the need for variety.
+// Past moments in memory keep what was true then.
+function replaceBoredomWithVariety(state: NoviState): void {
+	const feelings = state.feelings as NoviState["feelings"] & { boredom?: number };
+	if (typeof state.needs.variety !== "number") {
+		const { rest, expression, resonance } = state.needs;
+		state.needs = { rest, variety: feelings.boredom ?? initialNeeds().variety, expression, resonance };
+	}
+	delete feelings.boredom;
+	for (const samples of Object.values(state.experience ?? {})) {
+		for (const { needsDelta } of samples) delete (needsDelta as { drift?: unknown }).drift;
+	}
+}
+
 const STATE_PATH = join(__dirname, "..", "..", "..", "data", "state.json");
 
 export function loadOrCreateState(): NoviState {
@@ -50,9 +64,7 @@ export function loadOrCreateState(): NoviState {
 		if (!parsed.personalityTraits) {
 			parsed.personalityTraits = initialPersonalityTraits();
 		}
-		if (typeof parsed.feelings.boredom !== "number") {
-			parsed.feelings.boredom = 0;
-		}
+		replaceBoredomWithVariety(parsed);
 		dropRealWorldTime(parsed);
 		return parsed;
 	}

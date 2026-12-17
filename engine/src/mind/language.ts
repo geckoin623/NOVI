@@ -4,7 +4,7 @@ import { ACTIONS, ZONES } from "../world/definition.js";
 // ("der Drang zu expressen"), so it gets fixed German words for everything in its world.
 const NEED_NAMES_DE = {
 	rest: "Ruhebedürfnis",
-	drift: "Bewegungsdrang",
+	variety: "Bedürfnis nach Abwechslung",
 	expression: "Ausdrucksbedürfnis / Drang, mich auszudrücken",
 	resonance: "Bedürfnis nach Resonanz"
 };
@@ -16,8 +16,7 @@ const glossary = [
 	"tick = Tick (plural Ticks, never \"Zecke\")",
 	"cycle = Zyklus",
 	"creation = Gebilde",
-	"message slots = Plätze für Botschaften",
-	"boredom = Langeweile"
+	"message slots = Plätze für Botschaften"
 ].join("; ");
 
 // The model now and then slips a Cyrillic letter that looks just like a Latin one into a word ("umformе").

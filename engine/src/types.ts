@@ -1,6 +1,9 @@
-export type NeedKey = "rest" | "drift" | "expression" | "resonance";
+export type NeedKey = "rest" | "variety" | "expression" | "resonance";
 
 export type Needs = Record<NeedKey, number>;
+
+// What eases the need for variety is how fresh something is, not what it is or where it happens.
+export type PlaceBoundNeed = Exclude<NeedKey, "variety">;
 
 export type PersonalityTraitKey = "curiosity" | "calm" | "expressiveness" | "sociability";
 
@@ -9,7 +12,6 @@ export type PersonalityTraits = Record<PersonalityTraitKey, number>;
 export interface Feelings {
 	mood: number; // -1..1
 	energy: number; // -1..1
-	boredom: number; // 0..1, how monotonous the recent past was; falls gradually with variety
 }
 
 export type ActionId = "move" | "rest" | "observe" | "express" | "signal" | "message" | "shape" | "dissolve" | "message-received";
@@ -55,7 +57,7 @@ export interface MemoryEntry {
 export interface ExperienceSample {
 	energyDelta: number | null;
 	moodDelta: number;
-	needsDelta: Record<NeedKey, number | null>;
+	needsDelta: Record<PlaceBoundNeed, number | null>;
 }
 
 // Keyed by "action:zoneId", newest last.
