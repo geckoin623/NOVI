@@ -4,6 +4,7 @@ import type { NoviState, SleepResult } from "../types.js";
 import { SLEEP_TICKS_PER_CYCLE, TICKS_PER_CYCLE, toNoviTime } from "../world/time.js";
 import { GERMAN_STYLE } from "./language.js";
 import { shortTermMemorySinceLastSleep } from "./memory.js";
+import { MODEL, toPromptJson } from "./model.js";
 
 const MAX_SUMMARY_LENGTH = 400;
 
@@ -90,15 +91,15 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 	};
 
 	const response = await client.messages.create({
-		model: "claude-haiku-4-5-20251001",
-		max_tokens: 1024,
+		model: MODEL,
+		max_tokens: 4096,
 		system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
 		tools: [SLEEP_TOOL],
 		tool_choice: { type: "tool", name: "sleep" },
 		messages: [
 			{
 				role: "user",
-				content: `This cycle's record:\n${JSON.stringify(payload, null, 2)}`
+				content: `This cycle's record:\n${toPromptJson(payload)}`
 			}
 		]
 	});

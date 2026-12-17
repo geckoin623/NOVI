@@ -6,6 +6,7 @@ import { getZone, MAX_CREATIONS_PER_ZONE, MAX_MESSAGES_PER_SLEEP_CYCLE, RECENT_M
 import { lastTickOfCycle, nextSleepTick, SLEEP_TICKS_PER_CYCLE, TICKS_PER_CYCLE, toNoviTime } from "../world/time.js";
 import { GERMAN_STYLE } from "./language.js";
 import { learnedZoneEffects, recentMemories } from "./memory.js";
+import { MODEL, toPromptJson } from "./model.js";
 
 const DecideSchema = z.object({
 	action: z.enum(["move", "rest", "observe", "express", "shape", "dissolve", "signal", "message"]),
@@ -114,15 +115,15 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 	};
 
 	const response = await client.messages.create({
-		model: "claude-haiku-4-5-20251001",
-		max_tokens: 1024,
+		model: MODEL,
+		max_tokens: 2048,
 		system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
 		tools: [decideTool(actions.map((a) => a.id))],
 		tool_choice: { type: "tool", name: "decide" },
 		messages: [
 			{
 				role: "user",
-				content: `Current state:\n${JSON.stringify(payload, null, 2)}`
+				content: `Current state:\n${toPromptJson(payload)}`
 			}
 		]
 	});
