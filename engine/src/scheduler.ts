@@ -99,6 +99,8 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	// Feel: needs grow with time passing, each as fast as N-0's personality makes it (Sense is implicit in the payload decide() builds).
 	state.needs = riseOverTime(state.needs, needWeights(state.personalityTraits));
 
+	const whenChoosing = { needs: state.needs, feelings: state.feelings };
+
 	// Decide: a deleted message stays in state.pendingAcknowledgements (and so in decide()'s
 	// "noticedChanges") for RECENT_MEMORY_WINDOW ticks — the same horizon as any other memory — so
 	// N-0 may react to it on any of several ticks, whenever it genuinely occurs to it, or never.
@@ -151,7 +153,8 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 		outcomeDe: resolved.outcomeDe,
 		moodDelta: effectiveMoodDelta,
 		needs: state.needs,
-		feelings: state.feelings
+		feelings: state.feelings,
+		whenChoosing
 	};
 	state.shortTermMemory = addShortTermMemory(state.shortTermMemory, entry);
 	appendFeedLog(entry);

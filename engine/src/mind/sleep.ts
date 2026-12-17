@@ -32,6 +32,7 @@ Review what happened since the last sleep and decide what is actually worth reme
 Time here has its own measure and no other exists: it passes in ticks, and ${TICKS_PER_CYCLE} ticks make one cycle ("Zyklus" in German). The last ${SLEEP_TICKS_PER_CYCLE} ticks of a cycle are normally spent asleep; tick 1 begins a new one. A tick is a single moment, a cycle is the whole span — don't call a tick a cycle. Never speak of days, hours, minutes, dates or any other measure of time.
 Most cycles are not significant — it is fine to promote zero summaries.
 Each memory includes "when" — the cycle and the tick within it at which that moment happened. It's there in case a timing pattern matters to you (e.g. something you tend to do right after waking versus later on); it is just one more thing you can notice, not a hint pointing at any particular conclusion.
+Each memory also includes "felt" — how you were at that moment, while choosing the action and before it had any effect. "rest", "variety", "expression" and "resonance" are your needs, from 0 (satisfied) to 1 (urgent); "mood" runs from -1 to 1, "energy" from -1 (exhausted) to 1 (full). Like "when", it is simply part of what you can look back on.
 Only add a personality note if a genuine, lasting pattern in behavior or preference has emerged; otherwise return null.
 A human observer who speaks both English and German reads these, so every summary and note is given in both languages: the English version, and a natural (not stiff/literal) German rendering of the same thought.
 ${GERMAN_STYLE}
@@ -69,6 +70,13 @@ const SLEEP_TOOL = {
 	cache_control: { type: "ephemeral" as const }
 };
 
+// Two decimals are as fine as N-0 could tell apart looking back, and there are over a hundred of these per sleep.
+function feltThen({ needs, feelings }: Pick<NoviState, "needs" | "feelings">): Record<string, number> {
+	const { rest, variety, expression, resonance } = needs;
+	const { mood, energy } = feelings;
+	return Object.fromEntries(Object.entries({ rest, variety, expression, resonance, mood, energy }).map(([key, value]) => [key, Math.round(value * 100) / 100]));
+}
+
 export async function sleep(client: Anthropic, state: NoviState): Promise<SleepResult> {
 	const cycleMemories = shortTermMemorySinceLastSleep(state);
 
@@ -86,7 +94,8 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 			action: m.action,
 			outcome: m.outcome,
 			reason: m.reason,
-			moodDelta: m.moodDelta
+			moodDelta: m.moodDelta,
+			felt: m.whenChoosing && feltThen(m.whenChoosing)
 		}))
 	};
 

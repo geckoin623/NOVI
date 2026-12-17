@@ -48,8 +48,11 @@ export interface MemoryEntry {
 	outcome: string;
 	outcomeDe: string;
 	moodDelta: number;
+	// How N-0 was once the action had taken effect.
 	needs: Needs;
 	feelings: Feelings;
+	// How N-0 was while choosing the action; missing in entries from before this was kept.
+	whenChoosing?: { needs: Needs; feelings: Feelings };
 }
 
 // What one action actually did to N-0, once. null where a limit was hit, so the full effect couldn't show:
