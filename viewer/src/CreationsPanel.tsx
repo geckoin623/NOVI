@@ -4,7 +4,6 @@ type Lang = "de" | "en";
 
 const TEXT = {
 	en: {
-		creations: "Creations",
 		none: "Nothing created yet.",
 		reshaped: "reshaped",
 		story: "Life story",
@@ -12,7 +11,6 @@ const TEXT = {
 		events: { created: "came into being", shaped: "reshaped", met: "came upon again", dissolved: "dissolved" } as Record<CreationEventType, string>
 	},
 	de: {
-		creations: "Gebilde",
 		none: "Derzeit keine Gebilde.",
 		reshaped: "umgeformt",
 		story: "Lebensgeschichte",
@@ -68,8 +66,7 @@ export function CreationsPanel({
 	const dissolved = log.filter((e) => e.type === "dissolved").reverse();
 
 	return (
-		<section className="panel">
-			<h2>{t.creations}</h2>
+		<>
 			<ul className="longterm">
 				{alive.map((c) => (
 					<li key={c.id} className="creation-entry">
@@ -103,6 +100,6 @@ export function CreationsPanel({
 					</ul>
 				</details>
 			)}
-		</section>
+		</>
 	);
 }

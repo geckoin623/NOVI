@@ -3,6 +3,9 @@ import { deleteMessage, fetchCreationLog, fetchOlderFeed, fetchState, fetchTickI
 import type { CreationLogEntry, LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey } from "./types";
 import { TICKS_PER_CYCLE, toNoviTime } from "./time";
 import { CreationsPanel } from "./CreationsPanel";
+import { boredomGauge, energyGauge, moodGauge, needGauge } from "./gauges";
+import { InfoBar } from "./InfoBar";
+import { SidebarSection } from "./SidebarSection";
 import { WorldView } from "./WorldView";
 
 const POLL_INTERVAL_MS = 5000;
@@ -10,6 +13,8 @@ const LANG_STORAGE_KEY = "novi-lang";
 const FEED_PAGE_SIZE = 15;
 
 type Lang = "de" | "en";
+
+type SectionId = "creations" | "messages" | "feed" | "longTerm" | "personality";
 
 const NEED_LABELS: Record<Lang, Record<string, string>> = {
 	en: { rest: "rest", drift: "drift", expression: "expression", resonance: "resonance" },
@@ -38,9 +43,12 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		mood: "mood",
 		energy: "energy",
 		boredom: "boredom",
+		feelings: "Feelings",
 		needs: "Needs",
+		settings: "Settings",
+		language: "Language",
+		creations: "Creations",
 		speed: "Tick speed",
-		sleeping: "N-0 is asleep",
 		wakesIn: "wakes in",
 		wakeUp: "Wake up",
 		feed: "Feed",
@@ -69,9 +77,12 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		mood: "Stimmung",
 		energy: "Energie",
 		boredom: "Langeweile",
+		feelings: "Gefühle",
 		needs: "Bedürfnisse",
+		settings: "Einstellungen",
+		language: "Sprache",
+		creations: "Gebilde",
 		speed: "Tick-Tempo",
-		sleeping: "N-0 schläft gerade",
 		wakesIn: "erwacht in",
 		wakeUp: "Aufwecken",
 		feed: "Feed",
@@ -131,25 +142,6 @@ function Bar({ label, value }: { label: string; value: number }) {
 	);
 }
 
-function BipolarBar({ label, value, variant }: { label: string; value: number; variant: "mood" | "energy" }) {
-	const clamped = Math.max(-1, Math.min(1, value));
-	const magnitude = Math.abs(clamped) * 50;
-	const positive = clamped >= 0;
-	return (
-		<div className="stat-row">
-			<span className="stat-label">{label}</span>
-			<div className="stat-track stat-track-bipolar">
-				<div className="stat-track-center" />
-				<div
-					className={`stat-fill stat-fill-bipolar stat-fill-${variant}-${positive ? "pos" : "neg"}`}
-					style={{ width: `${magnitude}%`, left: positive ? "50%" : `${50 - magnitude}%` }}
-				/>
-			</div>
-			<span className="stat-value">{value.toFixed(2)}</span>
-		</div>
-	);
-}
-
 function App() {
 	const [state, setState] = useState<NoviState | null>(null);
 	const [error, setError] = useState<string | null>(null);
@@ -162,6 +154,7 @@ function App() {
 	const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
 	const [actionFilter, setActionFilter] = useState<string>("");
 	const [wakingUp, setWakingUp] = useState(false);
+	const [openSection, setOpenSection] = useState<SectionId | null>(null);
 	const [longTermIndex, setLongTermIndex] = useState(0);
 	const [creationLog, setCreationLog] = useState<CreationLogEntry[]>([]);
 
@@ -267,7 +260,7 @@ function App() {
 		return (
 			<div className="status-message">
 				{langToggle}
-				{error}
+				<p>{error}</p>
 			</div>
 		);
 	}
@@ -276,7 +269,7 @@ function App() {
 		return (
 			<div className="status-message">
 				{langToggle}
-				{t.connecting}
+				<p>{t.connecting}</p>
 			</div>
 		);
 	}
@@ -339,6 +332,12 @@ function App() {
 		setHasMoreOlder(true);
 	};
 
+	const latestEntry = state.shortTermMemory[state.shortTermMemory.length - 1];
+	const handleOpenLatest = () => {
+		handleFilterChange("");
+		setOpenSection("feed");
+	};
+
 	const handleDeleteMessage = async (id: string) => {
 		setDeletingMessageId(id);
 		try {
@@ -351,174 +350,197 @@ function App() {
 		}
 	};
 
+	const sectionProps = (id: SectionId) => ({
+		open: openSection === id,
+		onToggle: () => setOpenSection((current) => (current === id ? null : id))
+	});
+
 	return (
-		<div className="layout">
-			{langToggle}
-			<header>
-				<h1>{state.name}</h1>
-				<p className="subtitle">
-					{noviTimeLabel(state.tick)}/{TICKS_PER_CYCLE} · {zoneName(state.zoneId)}
-				</p>
-				{state.isAsleep && (
-					<p className="sleeping-banner">
-						🌙 {t.sleeping} — {t.wakesIn} {sleepRemainingTicks} {t.ticks}{" "}
-						<button className="wake-up" onClick={() => void handleWakeUp()} disabled={wakingUp}>
-							{t.wakeUp}
-						</button>
-					</p>
-				)}
-				<BipolarBar label={t.mood} value={state.feelings.mood} variant="mood" />
-				<BipolarBar label={t.energy} value={state.feelings.energy} variant="energy" />
-				<Bar label={t.boredom} value={state.feelings.boredom} />
-			</header>
-
-			<div className="speed-control">
-				<span className="stat-label">{t.speed}</span>
-				<input
-					type="range"
-					min={5}
-					max={600}
-					step={5}
-					value={tickSeconds ?? 60}
-					onChange={(e) => {
-						adjustingSpeed.current = true;
-						setTickSeconds(Number(e.target.value));
-					}}
-					onMouseUp={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
-					onTouchEnd={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
-					onKeyUp={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
-				/>
-				<span className="stat-value">
-					{tickSeconds == null ? "…" : tickSeconds < 60 ? `${tickSeconds}s` : `${(tickSeconds / 60).toFixed(tickSeconds % 60 === 0 ? 0 : 1)}min`}
-				</span>
-			</div>
-
-			<WorldView
-				zoneId={state.zoneId}
-				mood={state.feelings.mood}
-				energy={state.feelings.energy}
-				zoneLabel={zoneName}
-				creations={state.creations.map((c) => ({ id: c.id, zoneId: c.zoneId, name: lang === "de" ? c.nameDe : c.name }))}
-			/>
-
-			<section className="panel">
-				<h2>{t.needs}</h2>
-				{Object.entries(state.needs).map(([key, value]) => (
-					<Bar key={key} label={NEED_LABELS[lang][key] ?? key} value={value} />
-				))}
-			</section>
-
-			<CreationsPanel creations={state.creations} log={creationLog} lang={lang} zoneName={zoneName} timeLabel={noviTimeLabel} />
-
-			<section className="panel">
-				<h2>{t.messages}</h2>
-				<ul className="longterm">
-					{[...state.messages]
-						.sort((a, b) => b.tick - a.tick)
-						.map((m) => (
-							<li key={m.id} className="message-entry">
-								<div>
-									<p className="feed-stats">
-										<span className="feed-tick">{noviTimeLabel(m.tick)}</span>
-									</p>
-									<p>{lang === "de" ? m.textDe : m.text}</p>
-								</div>
-								<button className="delete-message" onClick={() => void handleDeleteMessage(m.id)} disabled={deletingMessageId === m.id}>
-									{t.deleteMessage}
+		<div className={openSection ? "layout layout-sidebar-open" : "layout"}>
+			<main className="stage">
+				<InfoBar
+					name={state.name}
+					status={
+						state.isAsleep ? (
+							<>
+								🌙 {t.wakesIn} {sleepRemainingTicks} {t.ticks}
+								<button className="wake-up" onClick={() => void handleWakeUp()} disabled={wakingUp}>
+									{t.wakeUp}
 								</button>
+							</>
+						) : (
+							zoneName(state.zoneId)
+						)
+					}
+					timeLabel={`${noviTimeLabel(state.tick)}/${TICKS_PER_CYCLE}`}
+					cycleProgress={toNoviTime(state.tick).tick / TICKS_PER_CYCLE}
+					feelingsTitle={t.feelings}
+					feelings={[
+						moodGauge(t.mood, state.feelings.mood),
+						energyGauge(t.energy, state.feelings.energy),
+						boredomGauge(t.boredom, state.feelings.boredom)
+					]}
+					needsTitle={t.needs}
+					needs={Object.entries(state.needs).map(([key, value]) => needGauge(key, NEED_LABELS[lang][key] ?? key, value))}
+				/>
+				<WorldView
+					zoneId={state.zoneId}
+					mood={state.feelings.mood}
+					energy={state.feelings.energy}
+					zoneLabel={zoneName}
+					creations={state.creations.map((c) => ({ id: c.id, zoneId: c.zoneId, name: lang === "de" ? c.nameDe : c.name }))}
+				/>
+				<div className="latest-slot">
+					{latestEntry && (
+						<button key={latestEntry.tick} className="latest" onClick={handleOpenLatest}>
+							<span className="latest-meta">
+								{noviTimeLabel(latestEntry.tick)} · <span className="feed-action">{actionLabel(latestEntry.action)}</span>
+							</span>
+							<span className="latest-text">"{lang === "de" ? latestEntry.reasonDe : latestEntry.reason}"</span>
+						</button>
+					)}
+				</div>
+			</main>
+
+			<aside className="sidebar">
+				<SidebarSection title={t.creations} count={state.creations.length} {...sectionProps("creations")}>
+					<CreationsPanel creations={state.creations} log={creationLog} lang={lang} zoneName={zoneName} timeLabel={noviTimeLabel} />
+				</SidebarSection>
+				<SidebarSection title={t.messages} count={state.messages.length} {...sectionProps("messages")}>
+					<ul className="longterm">
+						{[...state.messages]
+							.sort((a, b) => b.tick - a.tick)
+							.map((m) => (
+								<li key={m.id} className="message-entry">
+									<div>
+										<p className="feed-stats">
+											<span className="feed-tick">{noviTimeLabel(m.tick)}</span>
+										</p>
+										<p>{lang === "de" ? m.textDe : m.text}</p>
+									</div>
+									<button className="delete-message" onClick={() => void handleDeleteMessage(m.id)} disabled={deletingMessageId === m.id}>
+										{t.deleteMessage}
+									</button>
+								</li>
+							))}
+						{state.messages.length === 0 && <li className="status-message">{t.noMessages}</li>}
+					</ul>
+				</SidebarSection>
+				<SidebarSection title={t.feed} {...sectionProps("feed")}>
+					<select className="feed-filter" value={actionFilter} onChange={(e) => handleFilterChange(e.target.value)}>
+						<option value="">{t.allActions}</option>
+						{Object.keys(ACTION_LABELS[lang]).map((action) => (
+							<option key={action} value={action}>
+								{actionLabel(action)}
+							</option>
+						))}
+					</select>
+					<ul className="feed">
+						{currentFeedPage.map((entry) => (
+							<li key={entry.tick}>
+								<span className="feed-tick">{noviTimeLabel(entry.tick)}</span>{" "}
+								<span className="feed-zone">{zoneName(entry.zoneId)}</span>{" "}
+								<span className="feed-action">
+									{actionLabel(entry.action)}
+									{entry.target && entry.action !== "move" && ZONE_NAMES[lang][entry.target] ? ` → ${zoneName(entry.target)}` : ""}
+								</span>
+								<p className="feed-reason">"{lang === "de" ? entry.reasonDe : entry.reason}"</p>
+								<p className="feed-outcome">{lang === "de" ? entry.outcomeDe : entry.outcome}</p>
+								{entry.needs && entry.feelings && (
+									<p className="feed-stats">
+										{Object.entries(entry.needs)
+											.map(([key, value]) => `${NEED_LABELS[lang][key] ?? key} ${value.toFixed(2)}`)
+											.join(" · ")}
+										{" — "}
+										{t.mood} {entry.feelings.mood.toFixed(2)} · {t.energy} {entry.feelings.energy.toFixed(2)} · {t.boredom} {(entry.feelings.boredom ?? 0).toFixed(2)}
+									</p>
+								)}
 							</li>
 						))}
-					{state.messages.length === 0 && <li className="status-message">{t.noMessages}</li>}
-				</ul>
-			</section>
-
-			<section className="panel">
-				<h2>{t.feed}</h2>
-				<select className="feed-filter" value={actionFilter} onChange={(e) => handleFilterChange(e.target.value)}>
-					<option value="">{t.allActions}</option>
-					{Object.keys(ACTION_LABELS[lang]).map((action) => (
-						<option key={action} value={action}>
-							{actionLabel(action)}
-						</option>
-					))}
-				</select>
-				<ul className="feed">
-					{currentFeedPage.map((entry) => (
-						<li key={entry.tick}>
-							<span className="feed-tick">{noviTimeLabel(entry.tick)}</span>{" "}
-							<span className="feed-zone">{zoneName(entry.zoneId)}</span>{" "}
-							<span className="feed-action">
-								{actionLabel(entry.action)}
-								{entry.target && entry.action !== "move" && ZONE_NAMES[lang][entry.target] ? ` → ${zoneName(entry.target)}` : ""}
-							</span>
-							<p className="feed-reason">"{lang === "de" ? entry.reasonDe : entry.reason}"</p>
-							<p className="feed-outcome">{lang === "de" ? entry.outcomeDe : entry.outcome}</p>
-							{entry.needs && entry.feelings && (
-								<p className="feed-stats">
-									{Object.entries(entry.needs)
-										.map(([key, value]) => `${NEED_LABELS[lang][key] ?? key} ${value.toFixed(2)}`)
-										.join(" · ")}
-									{" — "}
-									{t.mood} {entry.feelings.mood.toFixed(2)} · {t.energy} {entry.feelings.energy.toFixed(2)} · {t.boredom} {(entry.feelings.boredom ?? 0).toFixed(2)}
-								</p>
-							)}
-						</li>
-					))}
-					{currentFeedPage.length === 0 && <li className="status-message">{t.noMemories}</li>}
-				</ul>
-				<div className="feed-pager">
-					<button onClick={handlePrevPage} disabled={pageIndex === 0}>
-						← {t.prevPage}
-					</button>
-					<span className="feed-pager-label">
-						{t.pageOf} {pageIndex + 1}
-					</span>
-					<button onClick={() => void handleNextPage()} disabled={loadingPage || !canGoOlder}>
-						{loadingPage ? t.loadingPage : `${t.nextPage} →`}
-					</button>
-				</div>
-			</section>
-
-			<section className="panel">
-				<h2>{t.longTerm}</h2>
-				{currentLongTermGroup && (
-					<p className="day-card-label">
-						{noviTimeLabel(currentLongTermGroup.sleptAtTick)}
-					</p>
-				)}
-				<ul className="longterm">
-					{(currentLongTermGroup?.entries ?? []).map((m, i) => (
-						<li key={i}>{lang === "de" ? m.summaryDe : m.summary}</li>
-					))}
-					{longTermGroups.length === 0 && <li className="status-message">{t.noLongTerm}</li>}
-				</ul>
-				{longTermGroups.length > 1 && (
+						{currentFeedPage.length === 0 && <li className="status-message">{t.noMemories}</li>}
+					</ul>
 					<div className="feed-pager">
-						<button onClick={handleNewerGroup} disabled={clampedGroupIndex === 0}>
-							← {t.newerGroup}
+						<button onClick={handlePrevPage} disabled={pageIndex === 0}>
+							← {t.prevPage}
 						</button>
 						<span className="feed-pager-label">
-							{clampedGroupIndex + 1}/{longTermGroups.length}
+							{t.pageOf} {pageIndex + 1}
 						</span>
-						<button onClick={handleOlderGroup} disabled={clampedGroupIndex === longTermGroups.length - 1}>
-							{t.olderGroup} →
+						<button onClick={() => void handleNextPage()} disabled={loadingPage || !canGoOlder}>
+							{loadingPage ? t.loadingPage : `${t.nextPage} →`}
 						</button>
 					</div>
-				)}
-			</section>
-
-			<section className="panel">
-				<h2>{t.personality}</h2>
-				{Object.entries(state.personalityTraits).map(([key, value]) => (
-					<Bar key={key} label={TRAIT_LABELS[lang][key as PersonalityTraitKey] ?? key} value={value} />
-				))}
-				<ul className="longterm">
-					{state.personality.map((p, i) => (
-						<li key={i}>{lang === "de" ? p.noteDe : p.note}</li>
+				</SidebarSection>
+				<SidebarSection title={t.longTerm} {...sectionProps("longTerm")}>
+					{currentLongTermGroup && (
+						<p className="day-card-label">
+							{noviTimeLabel(currentLongTermGroup.sleptAtTick)}
+						</p>
+					)}
+					<ul className="longterm">
+						{(currentLongTermGroup?.entries ?? []).map((m, i) => (
+							<li key={i}>{lang === "de" ? m.summaryDe : m.summary}</li>
+						))}
+						{longTermGroups.length === 0 && <li className="status-message">{t.noLongTerm}</li>}
+					</ul>
+					{longTermGroups.length > 1 && (
+						<div className="feed-pager">
+							<button onClick={handleNewerGroup} disabled={clampedGroupIndex === 0}>
+								← {t.newerGroup}
+							</button>
+							<span className="feed-pager-label">
+								{clampedGroupIndex + 1}/{longTermGroups.length}
+							</span>
+							<button onClick={handleOlderGroup} disabled={clampedGroupIndex === longTermGroups.length - 1}>
+								{t.olderGroup} →
+							</button>
+						</div>
+					)}
+				</SidebarSection>
+				<SidebarSection title={t.personality} {...sectionProps("personality")}>
+					{Object.entries(state.personalityTraits).map(([key, value]) => (
+						<Bar key={key} label={TRAIT_LABELS[lang][key as PersonalityTraitKey] ?? key} value={value} />
 					))}
-					{state.personality.length === 0 && <li className="status-message">{t.noPersonality}</li>}
-				</ul>
-			</section>
+					<ul className="longterm">
+						{state.personality.map((p, i) => (
+							<li key={i}>{lang === "de" ? p.noteDe : p.note}</li>
+						))}
+						{state.personality.length === 0 && <li className="status-message">{t.noPersonality}</li>}
+					</ul>
+				</SidebarSection>
+			</aside>
+
+			<button className="settings-button" popoverTarget="settings" aria-label={t.settings} title={t.settings}>
+				⚙
+			</button>
+			<div id="settings" popover="auto" className="settings">
+				<h2>{t.settings}</h2>
+				<div className="settings-row">
+					<label htmlFor="tick-speed">{t.speed}</label>
+					<input
+						id="tick-speed"
+						type="range"
+						min={5}
+						max={600}
+						step={5}
+						value={tickSeconds ?? 60}
+						onChange={(e) => {
+							adjustingSpeed.current = true;
+							setTickSeconds(Number(e.target.value));
+						}}
+						onMouseUp={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
+						onTouchEnd={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
+						onKeyUp={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
+					/>
+					<span className="settings-value">
+						{tickSeconds == null ? "…" : tickSeconds < 60 ? `${tickSeconds}s` : `${(tickSeconds / 60).toFixed(tickSeconds % 60 === 0 ? 0 : 1)}min`}
+					</span>
+				</div>
+				<div className="settings-row">
+					<span>{t.language}</span>
+					{langToggle}
+				</div>
+			</div>
 		</div>
 	);
 }
