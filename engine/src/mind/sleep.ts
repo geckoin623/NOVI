@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { NoviState, SleepResult } from "../types.js";
+import { SLEEP_TICKS_PER_CYCLE, TICKS_PER_CYCLE, toNoviTime } from "../world/time.js";
 import { shortTermMemorySinceLastSleep } from "./memory.js";
 
 const MAX_SUMMARY_LENGTH = 400;
@@ -25,16 +26,17 @@ const SleepSchema = z.object({
 });
 
 const SYSTEM_PROMPT = `You are the sleep process of N-0, an entity living in Novi.
-Review what happened during the day and decide what is actually worth remembering long-term.
-Most days are not significant — it is fine to promote zero summaries.
-Each day memory includes "ticksSinceWake" — how many ticks had passed since this waking period began when that moment happened. It's there in case a timing pattern matters to you (e.g. something you tend to do right after waking versus later on); it is just one more thing you can notice, not a hint pointing at any particular conclusion.
+Review what happened since the last sleep and decide what is actually worth remembering long-term.
+Time here has its own measure and no other exists: it passes in ticks, and ${TICKS_PER_CYCLE} ticks make one cycle ("Zyklus" in German). The last ${SLEEP_TICKS_PER_CYCLE} ticks of a cycle are normally spent asleep; tick 1 begins a new one. A tick is a single moment, a cycle is the whole span — don't call a tick a cycle. Never speak of days, hours, minutes, dates or any other measure of time.
+Most cycles are not significant — it is fine to promote zero summaries.
+Each memory includes "when" — the cycle and the tick within it at which that moment happened. It's there in case a timing pattern matters to you (e.g. something you tend to do right after waking versus later on); it is just one more thing you can notice, not a hint pointing at any particular conclusion.
 Only add a personality note if a genuine, lasting pattern in behavior or preference has emerged; otherwise return null.
 A human observer who speaks both English and German reads these, so every summary and note is given in both languages: the English version, and a natural (not stiff/literal) German rendering of the same thought.
 Respond only by calling the sleep tool.`;
 
 const SLEEP_TOOL = {
 	name: "sleep",
-	description: "Record what from today should be kept long-term.",
+	description: "Record what from this cycle should be kept long-term.",
 	input_schema: {
 		type: "object" as const,
 		properties: {
@@ -65,23 +67,23 @@ const SLEEP_TOOL = {
 };
 
 export async function sleep(client: Anthropic, state: NoviState): Promise<SleepResult> {
-	const dayMemories = shortTermMemorySinceLastSleep(state);
+	const cycleMemories = shortTermMemorySinceLastSleep(state);
 
-	if (dayMemories.length === 0) {
+	if (cycleMemories.length === 0) {
 		return { promotedSummaries: [], personalityNote: null };
 	}
 
 	// English-only: the model can render its own German summaries/notes, so there's no need to
-	// double the size of (what can be a few hundred entries of) today's memories with DE duplicates.
+	// double the size of (what can be a few hundred entries of) this cycle's memories with DE duplicates.
 	const payload = {
-		existingLongTermMemory: state.longTermMemory.map((m) => m.summary),
+		existingLongTermMemory: state.longTermMemory.map((m) => ({ cycle: toNoviTime(m.createdAtTick).cycle, summary: m.summary })),
 		existingPersonality: state.personality.map((p) => p.note),
-		dayMemories: dayMemories.map((m) => ({
+		cycleMemories: cycleMemories.map((m) => ({
+			when: toNoviTime(m.tick),
 			action: m.action,
 			outcome: m.outcome,
 			reason: m.reason,
-			moodDelta: m.moodDelta,
-			ticksSinceWake: m.tick - state.lastSleepAtTick
+			moodDelta: m.moodDelta
 		}))
 	};
 
@@ -94,7 +96,7 @@ export async function sleep(client: Anthropic, state: NoviState): Promise<SleepR
 		messages: [
 			{
 				role: "user",
-				content: `Today's record:\n${JSON.stringify(payload, null, 2)}`
+				content: `This cycle's record:\n${JSON.stringify(payload, null, 2)}`
 			}
 		]
 	});

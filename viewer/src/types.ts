@@ -6,7 +6,6 @@ export type PersonalityTraits = Record<PersonalityTraitKey, number>;
 
 export interface MemoryEntry {
 	tick: number;
-	timestamp: string;
 	zoneId: string;
 	action: string;
 	target: string | null;
@@ -24,7 +23,6 @@ export interface LongTermMemory {
 	summaryDe: string;
 	weight: number;
 	createdAtTick: number;
-	timestamp: string;
 }
 
 export interface PersonalityNote {
@@ -36,7 +34,6 @@ export interface PersonalityNote {
 export interface Message {
 	id: string;
 	tick: number;
-	timestamp: string;
 	text: string;
 	textDe: string;
 }
@@ -44,8 +41,6 @@ export interface Message {
 export interface NoviState {
 	name: string;
 	tick: number;
-	createdAt: string;
-	lastTickAt: string | null;
 	zoneId: string;
 	needs: Record<NeedKey, number>;
 	feelings: { mood: number; energy: number; boredom: number };
@@ -56,5 +51,5 @@ export interface NoviState {
 	lastSleepAtTick: number;
 	messages: Message[];
 	isAsleep: boolean;
-	sleepUntil: string | null;
+	sleepUntilTick: number | null;
 }

@@ -38,7 +38,11 @@ export function readFeedLog(
 		return { entries: [], hasMore: false };
 	}
 	const lines = readFileSync(FEED_LOG_PATH, "utf-8").split("\n").filter(Boolean);
-	const all: MemoryEntry[] = lines.map((l) => JSON.parse(l));
+	// Entries archived before Novi had its own time still carry a real-world timestamp; never hand it out.
+	const all = lines.map((l) => {
+		const { timestamp: _realWorldTime, ...entry } = JSON.parse(l) as MemoryEntry & { timestamp?: unknown };
+		return entry as MemoryEntry;
+	});
 	const filtered = all
 		.filter((e) => (beforeTick == null ? true : e.tick < beforeTick))
 		.filter((e) => (action ? e.action === action : true));

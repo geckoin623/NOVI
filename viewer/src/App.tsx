@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { deleteMessage, fetchOlderFeed, fetchState, fetchTickInterval, setTickInterval, wakeUp } from "./api";
 import type { LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey } from "./types";
+import { TICKS_PER_CYCLE, toNoviTime } from "./time";
 import { WorldView } from "./WorldView";
 
 const POLL_INTERVAL_MS = 5000;
@@ -44,11 +45,12 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		feed: "Feed",
 		noMemories: "No memories yet.",
 		longTerm: "Long-term memory",
-		cycleEndedAt: "cycle ended at tick",
+		cycle: "Cycle",
+		tick: "Tick",
+		ticks: "ticks",
 		noLongTerm: "Nothing consolidated yet.",
-		newerDay: "Newer",
-		olderDay: "Older",
-		dayOf: "Day",
+		newerGroup: "Newer",
+		olderGroup: "Older",
 		personality: "Personality",
 		noPersonality: "No discernible patterns yet.",
 		messages: "Messages",
@@ -74,11 +76,12 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		feed: "Feed",
 		noMemories: "Noch keine Erinnerungen.",
 		longTerm: "Langzeitgedächtnis",
-		cycleEndedAt: "Zyklus endete bei Tick",
+		cycle: "Zyklus",
+		tick: "Tick",
+		ticks: "Ticks",
 		noLongTerm: "Noch nichts verfestigt.",
-		newerDay: "Neuere",
-		olderDay: "Ältere",
-		dayOf: "Tag",
+		newerGroup: "Neuere",
+		olderGroup: "Ältere",
 		personality: "Persönlichkeit",
 		noPersonality: "Noch keine erkennbaren Muster.",
 		messages: "Botschaften",
@@ -92,27 +95,27 @@ const TEXT: Record<Lang, Record<string, string>> = {
 	}
 };
 
-interface LongTermDay {
-	cycleEndTick: number;
+interface LongTermGroup {
+	sleptAtTick: number;
 	entries: LongTermMemory[];
 }
 
-// Groups by Novi's own day — one sleep cycle — rather than the real calendar day, since all
+// Groups by sleep, since all
 // memories promoted during the same sleep share that sleep's tick as createdAtTick. Newest cycle first.
-function groupLongTermByDay(entries: LongTermMemory[]): LongTermDay[] {
-	const byCycle = new Map<number, LongTermDay>();
+function groupLongTermBySleep(entries: LongTermMemory[]): LongTermGroup[] {
+	const bySleep = new Map<number, LongTermGroup>();
 	for (const entry of entries) {
 		const key = entry.createdAtTick;
-		const existing = byCycle.get(key);
+		const existing = bySleep.get(key);
 		if (existing) {
 			existing.entries.push(entry);
 		} else {
-			byCycle.set(key, { cycleEndTick: key, entries: [entry] });
+			bySleep.set(key, { sleptAtTick: key, entries: [entry] });
 		}
 	}
-	const days = [...byCycle.values()];
-	days.sort((a, b) => b.cycleEndTick - a.cycleEndTick);
-	return days;
+	const groups = [...bySleep.values()];
+	groups.sort((a, b) => b.sleptAtTick - a.sleptAtTick);
+	return groups;
 }
 
 function Bar({ label, value }: { label: string; value: number }) {
@@ -151,7 +154,6 @@ function App() {
 	const [error, setError] = useState<string | null>(null);
 	const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_STORAGE_KEY) as Lang) ?? "de");
 	const [tickSeconds, setTickSeconds] = useState<number | null>(null);
-	const [now, setNow] = useState(() => Date.now());
 	const [archivedPages, setArchivedPages] = useState<MemoryEntry[][]>([]);
 	const [pageIndex, setPageIndex] = useState(0);
 	const [hasMoreOlder, setHasMoreOlder] = useState(true);
@@ -159,7 +161,7 @@ function App() {
 	const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
 	const [actionFilter, setActionFilter] = useState<string>("");
 	const [wakingUp, setWakingUp] = useState(false);
-	const [longTermDayIndex, setLongTermDayIndex] = useState(0);
+	const [longTermIndex, setLongTermIndex] = useState(0);
 
 	useEffect(() => {
 		localStorage.setItem(LANG_STORAGE_KEY, lang);
@@ -177,11 +179,6 @@ function App() {
 		};
 	}, []);
 
-	useEffect(() => {
-		const id = setInterval(() => setNow(Date.now()), 1000);
-		return () => clearInterval(id);
-	}, []);
-
 	const handleSpeedCommit = async (seconds: number) => {
 		setTickSeconds(seconds);
 		try {
@@ -196,7 +193,7 @@ function App() {
 		setWakingUp(true);
 		try {
 			await wakeUp();
-			setState((prev) => (prev ? { ...prev, isAsleep: false, sleepUntil: null } : prev));
+			setState((prev) => (prev ? { ...prev, isAsleep: false, sleepUntilTick: null } : prev));
 		} catch {
 			// engine unreachable; sleeping banner stays, user can retry
 		} finally {
@@ -260,9 +257,9 @@ function App() {
 		);
 	}
 
-	const longTermDays = groupLongTermByDay(state.longTermMemory);
-	const clampedDayIndex = Math.min(longTermDayIndex, Math.max(0, longTermDays.length - 1));
-	const currentLongTermDay = longTermDays[clampedDayIndex];
+	const longTermGroups = groupLongTermBySleep(state.longTermMemory);
+	const clampedGroupIndex = Math.min(longTermIndex, Math.max(0, longTermGroups.length - 1));
+	const currentLongTermGroup = longTermGroups[clampedGroupIndex];
 
 	const filteredLive = actionFilter ? state.shortTermMemory.filter((e) => e.action === actionFilter) : state.shortTermMemory;
 	const livePage = [...filteredLive].slice(-FEED_PAGE_SIZE).reverse();
@@ -270,8 +267,11 @@ function App() {
 	const zoneName = (zoneId: string) => ZONE_NAMES[lang][zoneId] ?? zoneId;
 	const actionLabel = (action: string) => ACTION_LABELS[lang][action] ?? action;
 
-	const sleepRemainingMs = state.isAsleep && state.sleepUntil ? Math.max(0, new Date(state.sleepUntil).getTime() - now) : 0;
-	const sleepRemainingLabel = `${Math.floor(sleepRemainingMs / 60000)}:${String(Math.floor((sleepRemainingMs % 60000) / 1000)).padStart(2, "0")}`;
+	const noviTimeLabel = (absoluteTick: number) => {
+		const { cycle, tick } = toNoviTime(absoluteTick);
+		return `${t.cycle} ${cycle} · ${t.tick} ${tick}`;
+	};
+	const sleepRemainingTicks = Math.max(0, (state.sleepUntilTick ?? state.tick) - state.tick);
 
 	const isOnLastFetchedPage = pageIndex === 0 ? archivedPages.length === 0 : pageIndex - 1 === archivedPages.length - 1;
 	const canGoOlder = currentFeedPage.length > 0 && !(isOnLastFetchedPage && !hasMoreOlder);
@@ -305,8 +305,8 @@ function App() {
 		}
 	};
 
-	const handleNewerDay = () => setLongTermDayIndex((i) => Math.max(0, i - 1));
-	const handleOlderDay = () => setLongTermDayIndex((i) => Math.min(longTermDays.length - 1, i + 1));
+	const handleNewerGroup = () => setLongTermIndex((i) => Math.max(0, i - 1));
+	const handleOlderGroup = () => setLongTermIndex((i) => Math.min(longTermGroups.length - 1, i + 1));
 
 	const handleFilterChange = (action: string) => {
 		setActionFilter(action);
@@ -333,11 +333,11 @@ function App() {
 			<header>
 				<h1>{state.name}</h1>
 				<p className="subtitle">
-					tick {state.tick} · {zoneName(state.zoneId)}
+					{noviTimeLabel(state.tick)}/{TICKS_PER_CYCLE} · {zoneName(state.zoneId)}
 				</p>
 				{state.isAsleep && (
 					<p className="sleeping-banner">
-						🌙 {t.sleeping} — {t.wakesIn} {sleepRemainingLabel}{" "}
+						🌙 {t.sleeping} — {t.wakesIn} {sleepRemainingTicks} {t.ticks}{" "}
 						<button className="wake-up" onClick={() => void handleWakeUp()} disabled={wakingUp}>
 							{t.wakeUp}
 						</button>
@@ -389,8 +389,7 @@ function App() {
 							<li key={m.id} className="message-entry">
 								<div>
 									<p className="feed-stats">
-										<span className="feed-tick">#{m.tick}</span>{" "}
-										<span className="feed-time">{new Date(m.timestamp).toLocaleString(lang === "de" ? "de-DE" : "en-US", { dateStyle: "short", timeStyle: "short" })}</span>
+										<span className="feed-tick">{noviTimeLabel(m.tick)}</span>
 									</p>
 									<p>{lang === "de" ? m.textDe : m.text}</p>
 								</div>
@@ -416,8 +415,7 @@ function App() {
 				<ul className="feed">
 					{currentFeedPage.map((entry) => (
 						<li key={entry.tick}>
-							<span className="feed-tick">#{entry.tick}</span>{" "}
-							<span className="feed-time">{new Date(entry.timestamp).toLocaleTimeString(lang === "de" ? "de-DE" : "en-US", { hour: "2-digit", minute: "2-digit" })}</span>{" "}
+							<span className="feed-tick">{noviTimeLabel(entry.tick)}</span>{" "}
 							<span className="feed-zone">{zoneName(entry.zoneId)}</span>{" "}
 							<span className="feed-action">
 								{actionLabel(entry.action)}
@@ -453,27 +451,27 @@ function App() {
 
 			<section className="panel">
 				<h2>{t.longTerm}</h2>
-				{currentLongTermDay && (
+				{currentLongTermGroup && (
 					<p className="day-card-label">
-						{t.cycleEndedAt} {currentLongTermDay.cycleEndTick}
+						{noviTimeLabel(currentLongTermGroup.sleptAtTick)}
 					</p>
 				)}
 				<ul className="longterm">
-					{(currentLongTermDay?.entries ?? []).map((m, i) => (
+					{(currentLongTermGroup?.entries ?? []).map((m, i) => (
 						<li key={i}>{lang === "de" ? m.summaryDe : m.summary}</li>
 					))}
-					{longTermDays.length === 0 && <li className="status-message">{t.noLongTerm}</li>}
+					{longTermGroups.length === 0 && <li className="status-message">{t.noLongTerm}</li>}
 				</ul>
-				{longTermDays.length > 1 && (
+				{longTermGroups.length > 1 && (
 					<div className="feed-pager">
-						<button onClick={handleNewerDay} disabled={clampedDayIndex === 0}>
-							← {t.newerDay}
+						<button onClick={handleNewerGroup} disabled={clampedGroupIndex === 0}>
+							← {t.newerGroup}
 						</button>
 						<span className="feed-pager-label">
-							{t.dayOf} {clampedDayIndex + 1}/{longTermDays.length}
+							{clampedGroupIndex + 1}/{longTermGroups.length}
 						</span>
-						<button onClick={handleOlderDay} disabled={clampedDayIndex === longTermDays.length - 1}>
-							{t.olderDay} →
+						<button onClick={handleOlderGroup} disabled={clampedGroupIndex === longTermGroups.length - 1}>
+							{t.olderGroup} →
 						</button>
 					</div>
 				)}

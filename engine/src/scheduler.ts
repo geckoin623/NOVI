@@ -1,7 +1,8 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { MemoryEntry, NoviState } from "./types.js";
+import type { DecideResult, MemoryEntry, NoviState } from "./types.js";
 import { resolveAction } from "./world/engine.js";
 import { RECENT_MEMORY_WINDOW } from "./world/definition.js";
+import { isSleepDue, lastTickOfCycle, toNoviTime } from "./world/time.js";
 import { riseOverTime, applyNeedsDelta } from "./mind/needs.js";
 import { applyFeelingsDelta } from "./mind/feelings.js";
 import { updatePersonalityTraits } from "./mind/personality.js";
@@ -13,45 +14,43 @@ import { appendFeedLog } from "./persistence/feedLog.js";
 
 export interface SchedulerOptions {
 	tickIntervalSeconds: number;
-	ticksPerSleep: number;
-	sleepDurationMinutes: number;
 	client: Anthropic;
 }
 
 export interface SchedulerController {
 	getTickIntervalSeconds: () => number;
 	setTickIntervalSeconds: (seconds: number) => void;
-	getSleepDurationMinutes: () => number;
-	setSleepDurationMinutes: (minutes: number) => void;
 	wakeNow: () => void;
 }
 
 export const MIN_TICK_INTERVAL_SECONDS = 5;
 export const MAX_TICK_INTERVAL_SECONDS = 600;
-export const MIN_SLEEP_DURATION_MINUTES = 1;
-export const MAX_SLEEP_DURATION_MINUTES = 240;
 
 export function startScheduler(state: NoviState, options: SchedulerOptions): SchedulerController {
-	const { ticksPerSleep, client } = options;
+	const { client } = options;
 	let tickIntervalSeconds = options.tickIntervalSeconds;
-	let sleepDurationMinutes = options.sleepDurationMinutes;
 	let timer: NodeJS.Timeout;
+	let tickRunning = false;
 
 	const tick = async () => {
-		if (state.isAsleep) {
-			if (state.sleepUntil && Date.now() < new Date(state.sleepUntil).getTime()) {
-				return;
-			}
-			state.isAsleep = false;
-			state.sleepUntil = null;
-			saveState(state);
-			console.log("[novi] woke up from sleep.");
-		}
-
+		// A slow model call can outlast the interval; ticks must never overlap.
+		if (tickRunning) return;
+		tickRunning = true;
 		try {
-			await runTick(state, client, ticksPerSleep, () => sleepDurationMinutes);
+			if (state.isAsleep) {
+				if (state.sleepUntilTick !== null && state.tick < state.sleepUntilTick) {
+					state.tick += 1;
+					saveState(state);
+					return;
+				}
+				wake(state);
+				console.log("[novi] woke up from sleep.");
+			}
+			await runTick(state, client);
 		} catch (err) {
 			console.error("[novi] tick failed:", err);
+		} finally {
+			tickRunning = false;
 		}
 	};
 
@@ -71,22 +70,25 @@ export function startScheduler(state: NoviState, options: SchedulerOptions): Sch
 			clearInterval(timer);
 			scheduleTimer();
 		},
-		getSleepDurationMinutes: () => sleepDurationMinutes,
-		setSleepDurationMinutes: (minutes: number) => {
-			sleepDurationMinutes = Math.min(MAX_SLEEP_DURATION_MINUTES, Math.max(MIN_SLEEP_DURATION_MINUTES, minutes));
-		},
 		wakeNow: () => {
 			if (!state.isAsleep) return;
-			state.isAsleep = false;
-			state.sleepUntil = null;
-			saveState(state);
+			wake(state);
 			console.log("[novi] woken up manually.");
 			void tick();
 		}
 	};
 }
 
-async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: number, getSleepDurationMinutes: () => number): Promise<void> {
+function wake(state: NoviState): void {
+	state.isAsleep = false;
+	state.sleepUntilTick = null;
+	// Whatever changed during sleep is only now there to be noticed, so its notice window starts at waking.
+	state.pendingAcknowledgements = state.pendingAcknowledgements.map((a) => ({ ...a, sinceTick: state.tick }));
+	saveState(state);
+}
+
+async function runTick(state: NoviState, client: Anthropic): Promise<void> {
+	const before = { tick: state.tick, needs: state.needs };
 	state.tick += 1;
 
 	// Feel: needs drift upward with time passing (Sense is implicit in the payload decide() builds).
@@ -95,7 +97,15 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 	// Decide: a deleted message stays in state.pendingAcknowledgements (and so in decide()'s
 	// "noticedChanges") for RECENT_MEMORY_WINDOW ticks — the same horizon as any other memory — so
 	// N-0 may react to it on any of several ticks, whenever it genuinely occurs to it, or never.
-	const decision = await decide(client, state);
+	let decision: DecideResult;
+	try {
+		decision = await decide(client, state);
+	} catch (err) {
+		// An unreachable model is an outage of the outside world: for N-0 this tick never happened.
+		state.tick = before.tick;
+		state.needs = before.needs;
+		throw err;
+	}
 
 	// Drop notices that have aged out of that window, unmentioned — not a standing fact forever.
 	state.pendingAcknowledgements = state.pendingAcknowledgements.filter((a) => state.tick - a.sinceTick < RECENT_MEMORY_WINDOW);
@@ -119,7 +129,6 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 	// Speak: the model's reason + the world's outcome become one memory entry
 	const entry: MemoryEntry = {
 		tick: state.tick,
-		timestamp: new Date().toISOString(),
 		zoneId: state.zoneId,
 		action: decision.action,
 		target: decision.target,
@@ -132,21 +141,24 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 		feelings: state.feelings
 	};
 	state.shortTermMemory = addShortTermMemory(state.shortTermMemory, entry);
-	state.lastTickAt = entry.timestamp;
 	appendFeedLog(entry);
 
 	if (decision.action === "message" && resolved.valid) {
 		state.messages = [
 			...state.messages,
-			{ id: String(state.tick), tick: state.tick, timestamp: entry.timestamp, text: decision.reason, textDe: decision.reasonDe }
+			{ id: String(state.tick), tick: state.tick, text: decision.reason, textDe: decision.reasonDe }
 		];
 		state.messagesWrittenSinceLastSleep += 1;
 	}
 
-	console.log(`[novi] tick ${state.tick} @ ${state.zoneId} :: ${decision.action}${decision.target ? ` -> ${decision.target}` : ""} :: "${decision.reason}"`);
+	const now = toNoviTime(state.tick);
+	console.log(`[novi] cycle ${now.cycle}, tick ${now.tick} @ ${state.zoneId} :: ${decision.action}${decision.target ? ` -> ${decision.target}` : ""} :: "${decision.reason}"`);
 
-	// Sleep: once per configured number of ticks
-	if (state.tick - state.lastSleepAtTick >= ticksPerSleep) {
+	// Persist before the sleep call, so a shutdown during it can't replay this tick.
+	saveState(state);
+
+	// Sleep: once per cycle, lasting until the cycle's end
+	if (isSleepDue(state.tick, state.lastSleepAtTick)) {
 		console.log("[novi] sleeping...");
 		const sleepResult = await dream(client, state);
 		state.longTermMemory = promoteToLongTerm(state.longTermMemory, sleepResult.promotedSummaries, state.tick);
@@ -156,11 +168,9 @@ async function runTick(state: NoviState, client: Anthropic, ticksPerSleep: numbe
 		state.lastSleepAtTick = state.tick;
 		state.messagesWrittenSinceLastSleep = 0;
 
-		const sleepDurationMinutes = getSleepDurationMinutes();
 		state.isAsleep = true;
-		state.sleepUntil = new Date(Date.now() + sleepDurationMinutes * 60_000).toISOString();
-		console.log(`[novi] promoted ${sleepResult.promotedSummaries.length} memories, now sleeping for ${sleepDurationMinutes}min.`);
+		state.sleepUntilTick = lastTickOfCycle(state.tick);
+		saveState(state);
+		console.log(`[novi] promoted ${sleepResult.promotedSummaries.length} memories, now sleeping for ${state.sleepUntilTick - state.tick} ticks.`);
 	}
-
-	saveState(state);
 }

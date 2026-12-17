@@ -89,33 +89,6 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 			return;
 		}
 
-		if (req.url === "/sleep-duration" && req.method === "GET") {
-			res.setHeader("Content-Type", "application/json");
-			res.end(JSON.stringify({ sleepDurationMinutes: scheduler.getSleepDurationMinutes() }));
-			return;
-		}
-
-		if (req.url === "/sleep-duration" && req.method === "POST") {
-			void (async () => {
-				try {
-					const body = JSON.parse(await readBody(req)) as { minutes?: unknown };
-					const minutes = Number(body.minutes);
-					if (!Number.isFinite(minutes)) {
-						res.statusCode = 400;
-						res.end(JSON.stringify({ error: "minutes must be a finite number" }));
-						return;
-					}
-					scheduler.setSleepDurationMinutes(minutes);
-					res.setHeader("Content-Type", "application/json");
-					res.end(JSON.stringify({ sleepDurationMinutes: scheduler.getSleepDurationMinutes() }));
-				} catch {
-					res.statusCode = 400;
-					res.end(JSON.stringify({ error: "invalid request body" }));
-				}
-			})();
-			return;
-		}
-
 		if (req.url === "/wake-up" && req.method === "POST") {
 			scheduler.wakeNow();
 			res.statusCode = 204;

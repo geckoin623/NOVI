@@ -5,8 +5,21 @@ import type { NoviState } from "../types.js";
 import { initialNeeds } from "../mind/needs.js";
 import { initialFeelings } from "../mind/feelings.js";
 import { initialPersonalityTraits } from "../mind/personality.js";
+import { lastTickOfCycle } from "../world/time.js";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+// Fields from before Novi had its own time: they held real-world timestamps and are dropped on load.
+type LegacyTimeFields = { createdAt?: unknown; lastTickAt?: unknown; sleepUntil?: unknown };
+
+function dropRealWorldTime(state: NoviState & LegacyTimeFields): void {
+	delete state.createdAt;
+	delete state.lastTickAt;
+	delete state.sleepUntil;
+	for (const entry of [...state.shortTermMemory, ...state.longTermMemory, ...state.messages] as { timestamp?: unknown }[]) {
+		delete entry.timestamp;
+	}
+}
+
 const STATE_PATH = join(__dirname, "..", "..", "..", "data", "state.json");
 
 export function loadOrCreateState(): NoviState {
@@ -28,8 +41,8 @@ export function loadOrCreateState(): NoviState {
 		if (typeof parsed.isAsleep !== "boolean") {
 			parsed.isAsleep = false;
 		}
-		if (typeof parsed.sleepUntil === "undefined") {
-			parsed.sleepUntil = null;
+		if (typeof parsed.sleepUntilTick !== "number") {
+			parsed.sleepUntilTick = parsed.isAsleep ? lastTickOfCycle(parsed.tick) : null;
 		}
 		if (!parsed.personalityTraits) {
 			parsed.personalityTraits = initialPersonalityTraits();
@@ -37,21 +50,13 @@ export function loadOrCreateState(): NoviState {
 		if (typeof parsed.feelings.boredom !== "number") {
 			parsed.feelings.boredom = 0;
 		}
-		if (Array.isArray(parsed.longTermMemory)) {
-			for (const m of parsed.longTermMemory) {
-				if (typeof m.timestamp !== "string") {
-					m.timestamp = parsed.createdAt;
-				}
-			}
-		}
+		dropRealWorldTime(parsed);
 		return parsed;
 	}
 
 	const initial: NoviState = {
 		name: "N-0",
 		tick: 0,
-		createdAt: new Date().toISOString(),
-		lastTickAt: null,
 		zoneId: "the-drift",
 		needs: initialNeeds(),
 		feelings: initialFeelings(),
@@ -65,7 +70,7 @@ export function loadOrCreateState(): NoviState {
 		pendingAcknowledgements: [],
 		messagesWrittenSinceLastSleep: 0,
 		isAsleep: false,
-		sleepUntil: null
+		sleepUntilTick: null
 	};
 
 	saveState(initial);

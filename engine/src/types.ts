@@ -38,7 +38,6 @@ export interface ZoneDefinition {
 
 export interface MemoryEntry {
 	tick: number;
-	timestamp: string;
 	zoneId: string;
 	action: ActionId;
 	target: string | null;
@@ -56,7 +55,6 @@ export interface LongTermMemory {
 	summaryDe: string;
 	weight: number;
 	createdAtTick: number;
-	timestamp: string;
 }
 
 export interface PersonalityNote {
@@ -68,7 +66,6 @@ export interface PersonalityNote {
 export interface Message {
 	id: string;
 	tick: number;
-	timestamp: string;
 	text: string;
 	textDe: string;
 }
@@ -85,8 +82,6 @@ export interface PendingAcknowledgement {
 export interface NoviState {
 	name: string;
 	tick: number;
-	createdAt: string;
-	lastTickAt: string | null;
 	zoneId: string;
 	needs: Needs;
 	feelings: Feelings;
@@ -101,9 +96,9 @@ export interface NoviState {
 	// Counts only successfully written messages since the last sleep — unlike state.messages.length,
 	// this never decreases when a message is deleted, so the quota can't be refilled by deletion.
 	messagesWrittenSinceLastSleep: number;
-	// While asleep, the tick loop is paused entirely (no decide()/sleep() calls) until sleepUntil passes.
+	// While asleep, ticks still count (Novi time passes) but nothing else happens until sleepUntilTick is reached.
 	isAsleep: boolean;
-	sleepUntil: string | null;
+	sleepUntilTick: number | null;
 }
 
 export interface DecideResult {

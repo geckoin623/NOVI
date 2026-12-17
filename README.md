@@ -2,7 +2,11 @@
 
 Novi ist eine kleine, abgespacte, nicht-menschliche Welt, in der eine KI-Entität (**N-0**) eigenständig lebt — angetrieben von eigenen Bedürfnissen statt von Prompts. Die Welt läuft lokal und tickt unabhängig davon, ob jemand zuschaut.
 
-Architektur-Prinzip: getrennte Systeme **Geist** (N-0: Bedürfnisse, Gefühle, Erinnerungen, Entscheidungen) und **Welt** (Orte, erlaubte Handlungen, die die Welt validiert und vollzieht). Zyklus pro Tick: **Sense → Feel → Decide → Speak**, einmal pro Tag zusätzlich **Sleep**.
+Architektur-Prinzip: getrennte Systeme **Geist** (N-0: Bedürfnisse, Gefühle, Erinnerungen, Entscheidungen) und **Welt** (Orte, erlaubte Handlungen, die die Welt validiert und vollzieht). Zyklus pro Tick: **Sense → Feel → Decide → Speak**, einmal pro Zyklus zusätzlich **Sleep**.
+
+## Zeit
+
+Novi hat ein eigenes Zeitsystem: **1 Zyklus = 200 Ticks** (140 wach, 60 Schlaf), definiert in `engine/src/world/time.ts`. Echte Uhrzeiten kommen weder im Zustand noch in Prompts oder im Viewer vor. Ist die Engine aus, steht Novis Zeit still – N-0 bekommt davon nichts mit. `TICK_INTERVAL_SECONDS` und der Tempo-Regler bestimmen nur von außen, wie schnell die Ticks laufen.
 
 ## Struktur
 

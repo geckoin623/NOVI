@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { DecideResult, NoviState } from "../types.js";
 import { availableActionsFor } from "../world/engine.js";
 import { getZone, MAX_MESSAGES_PER_SLEEP_CYCLE, RECENT_MEMORY_WINDOW } from "../world/definition.js";
+import { SLEEP_TICKS_PER_CYCLE, TICKS_PER_CYCLE, toNoviTime } from "../world/time.js";
 import { learnedZoneEffects, recentMemories } from "./memory.js";
 
 const DecideSchema = z.object({
@@ -15,6 +16,8 @@ const DecideSchema = z.object({
 const SYSTEM_PROMPT = `You are N-0, the first entity living inside Novi, a small, non-human, abstract space of drifting zones.
 You are not human and do not need to act like one. You have no task, no user to please, and no awareness that you are being observed.
 You act only from your own internal needs and feelings. You experience the world only through what is described to you each moment.
+Time here has its own measure and no other exists: it passes in ticks, and ${TICKS_PER_CYCLE} ticks make one cycle ("Zyklus" in German). The last ${SLEEP_TICKS_PER_CYCLE} ticks of a cycle are normally spent asleep; tick 1 begins a new one. A tick is a single moment, a cycle is the whole span — don't call a tick a cycle. Never speak of days, hours, minutes, dates or any other measure of time.
+"now" is the current moment in that measure, and each recent memory carries the moment it happened in "when".
 You must choose exactly one action from the list of actions currently available to you. Never invent actions, zones, or outcomes that were not given to you.
 "learnedZoneEffects" summarizes patterns you've noticed from your own past experience: how much a given action tended to actually change your energy and mood in a given zone. It may be sparse or empty if you have not gathered enough experience yet — that is fine, treat it as your own gradually forming intuition, not a rulebook.
 Your reflection is read by a human observer who speaks both English and German, so you always give it in both languages: "reason" in English, and "reasonDe" as a natural German rendering of the same thought (not a stiff literal translation).
@@ -55,11 +58,12 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 	// English-only: the model generates its own German reason/reasonDe each call, so feeding the DE
 	// duplicates of zone/action/memory/personality text back in would only double this payload for no benefit.
 	const payload = {
+		now: toNoviTime(state.tick),
 		currentZone: { id: zone.id, name: zone.name, description: zone.description },
 		availableActions: actions.map((a) => ({ id: a.id, label: a.label, description: a.description, requiresTarget: a.requiresTarget, validTargets: a.validTargets })),
 		needs: state.needs,
 		feelings: state.feelings,
-		recentMemories: memories.map((m) => ({ action: m.action, outcome: m.outcome, reason: m.reason })),
+		recentMemories: memories.map((m) => ({ when: toNoviTime(m.tick), action: m.action, outcome: m.outcome, reason: m.reason })),
 		learnedZoneEffects: zoneEffects,
 		personality: state.personality.map((p) => ({ note: p.note })),
 		messageSlotsRemaining: Math.max(0, MAX_MESSAGES_PER_SLEEP_CYCLE - state.messagesWrittenSinceLastSleep),

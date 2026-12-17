@@ -253,12 +253,6 @@ h2 {
 	opacity: 0.6;
 }
 
-.feed-time {
-	font-family: var(--mono);
-	font-size: 12px;
-	opacity: 0.45;
-}
-
 .feed-zone {
 	font-family: var(--mono);
 	font-size: 12px;
