@@ -37,11 +37,10 @@ function RingGroup({ title, gauges, className }: { title: string; gauges: Gauge[
 	);
 }
 
+// One bar per selected inhabitant. With more of them, the resident row is where they line up to be chosen.
 export function InfoBar({
 	name,
 	status,
-	timeLabel,
-	cycleProgress,
 	feelingsTitle,
 	feelings,
 	needsTitle,
@@ -49,8 +48,6 @@ export function InfoBar({
 }: {
 	name: string;
 	status: ReactNode;
-	timeLabel: string;
-	cycleProgress: number;
 	feelingsTitle: string;
 	feelings: Gauge[];
 	needsTitle: string;
@@ -58,15 +55,13 @@ export function InfoBar({
 }) {
 	return (
 		<header className="info-bar">
-			<RingGroup title={feelingsTitle} gauges={feelings} className="info-bar-feelings" />
-			<div className="info-bar-center">
-				<h1>{name}</h1>
-				<div className="info-bar-status">{status}</div>
-				<div className="cycle-track">
-					<div className="cycle-fill" style={{ width: `${cycleProgress * 100}%` }} />
+			<div className="residents">
+				<div className="resident">
+					<h1>{name}</h1>
+					<div className="resident-status">{status}</div>
 				</div>
-				<p className="subtitle">{timeLabel}</p>
 			</div>
+			<RingGroup title={feelingsTitle} gauges={feelings} className="info-bar-feelings" />
 			<RingGroup title={needsTitle} gauges={needs} className="info-bar-needs" />
 		</header>
 	);

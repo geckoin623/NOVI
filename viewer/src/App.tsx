@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { deleteMessage, fetchConversation, fetchCreationLog, fetchFeed, fetchState, fetchTickInterval, leaveSign, setTickInterval, wakeUp } from "./api";
 import type { CreationLogEntry, Exchange, LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey, SignKind } from "./types";
-import { TICKS_PER_CYCLE, toNoviTime } from "./time";
+import { toNoviTime } from "./time";
 import { ConversationPanel } from "./ConversationPanel";
 import { CreationsPanel } from "./CreationsPanel";
 import { CyclePanel } from "./CyclePanel";
@@ -11,6 +11,7 @@ import { MiniGauges } from "./MiniGauges";
 import { CycleNav } from "./CycleNav";
 import { Pager } from "./Pager";
 import { SidebarSection } from "./SidebarSection";
+import { WorldClock } from "./WorldClock";
 import { WorldView } from "./WorldView";
 
 // Mirrors engine/src/world/definition.ts
@@ -422,6 +423,7 @@ function App() {
 	return (
 		<div className={openSection ? "layout layout-sidebar-open" : "layout"}>
 			<main className="stage">
+				<WorldClock absoluteTick={state.tick} labels={{ cycle: t.cycle, tick: t.tick }} />
 				<InfoBar
 					name={state.name}
 					status={
@@ -429,6 +431,9 @@ function App() {
 							<>
 								🌙 {t.wakesIn} {sleepRemainingTicks} {t.ticks}
 								<button className="wake-up" onClick={() => void handleWakeUp()} disabled={wakingUp}>
+									<svg viewBox="0 0 24 24" aria-hidden="true">
+										<path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9M10 20.5a2.3 2.3 0 0 0 4 0" />
+									</svg>
 									{t.wakeUp}
 								</button>
 							</>
@@ -436,8 +441,6 @@ function App() {
 							zoneName(state.zoneId)
 						)
 					}
-					timeLabel={`${noviTimeLabel(state.tick)}/${TICKS_PER_CYCLE}`}
-					cycleProgress={toNoviTime(state.tick).tick / TICKS_PER_CYCLE}
 					feelingsTitle={t.feelings}
 					feelings={feelingGauges(state.feelings)}
 					needsTitle={t.needs}

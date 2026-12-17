@@ -34,9 +34,9 @@ h2 {
 }
 
 h1 {
-	font-size: 28px;
-	line-height: 1.2;
-	letter-spacing: 4px;
+	font-size: 14px;
+	line-height: 1.4;
+	letter-spacing: 1px;
 }
 
 h2 {
@@ -46,15 +46,10 @@ h2 {
 	color: var(--accent);
 }
 
-.subtitle {
-	font-family: var(--mono);
-	font-size: 12px;
-	color: var(--text);
-	opacity: 0.8;
-	margin: 0;
-}
-
 .wake-up {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
 	font-family: var(--mono);
 	font-size: 11px;
 	letter-spacing: 0.5px;
@@ -66,8 +61,40 @@ h2 {
 	cursor: pointer;
 }
 
+.wake-up svg {
+	width: 13px;
+	height: 13px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	transform-origin: 50% 10%;
+}
+
 .wake-up:hover:not(:disabled) {
 	border-color: var(--accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.wake-up:hover:not(:disabled) svg {
+		animation: bell-ring 0.7s ease;
+	}
+}
+
+@keyframes bell-ring {
+	20% {
+		transform: rotate(16deg);
+	}
+	40% {
+		transform: rotate(-13deg);
+	}
+	60% {
+		transform: rotate(8deg);
+	}
+	80% {
+		transform: rotate(-4deg);
+	}
 }
 
 .wake-up:disabled {
@@ -111,13 +138,14 @@ h2 {
 
 .info-bar {
 	align-self: center;
-	/* Leaves room for the settings button, on both sides so the bar stays centred. */
-	max-width: calc(100% - 2 * 52px);
+	/* Leaves room for the world clock, on both sides so the bar stays centred. */
+	max-width: calc(100% - 2 * 110px);
 	display: grid;
-	grid-template-columns: 1fr auto 1fr;
+	grid-template-columns: auto auto;
+	justify-content: center;
 	align-items: center;
-	gap: 14px 28px;
-	padding: 16px 24px;
+	gap: 12px 28px;
+	padding: 12px 24px 14px;
 	text-align: center;
 	background: linear-gradient(180deg, #1a1a29 0%, var(--panel) 100%);
 	border: 1px solid var(--border);
@@ -125,27 +153,49 @@ h2 {
 	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
 }
 
-.info-bar-center {
-	min-width: 190px;
-	padding: 0 28px;
-	border: solid var(--border);
-	border-width: 0 1px;
+.residents {
+	grid-column: 1 / -1;
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
 }
 
-.info-bar-status {
-	min-height: 26px;
+.resident {
+	min-height: 32px;
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: center;
 	gap: 2px 10px;
-	font-size: 14px;
+}
+
+.resident-status {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 2px 10px;
+	font-size: 13px;
 	color: var(--accent);
 }
 
+.world-clock {
+	position: absolute;
+	top: 16px;
+	left: 16px;
+	display: flex;
+	flex-direction: column;
+	font-family: var(--mono);
+	font-size: 12px;
+	line-height: 1.5;
+	font-variant-numeric: tabular-nums;
+	opacity: 0.7;
+}
+
 .cycle-track {
-	height: 3px;
-	margin: 8px 0 6px;
+	height: 2px;
+	margin-top: 4px;
 	background: #2a2a3c;
 	border-radius: 2px;
 	overflow: hidden;
@@ -155,6 +205,11 @@ h2 {
 	height: 100%;
 	background: var(--accent);
 	transition: width 0.4s ease;
+}
+
+.info-bar-needs {
+	padding-left: 28px;
+	border-left: 1px solid var(--card-border);
 }
 
 .ring-group h2 {
@@ -215,19 +270,12 @@ h2 {
 
 @container (max-width: 1100px) {
 	.info-bar {
-		grid-template-columns: auto auto auto;
-		gap: 12px 10px;
-		padding: 14px 10px;
+		gap: 10px 16px;
+		padding: 10px 10px 12px;
 	}
 
-	.info-bar-center {
-		min-width: 170px;
-		padding: 0 8px;
-	}
-
-	.info-bar-status {
-		gap: 2px 6px;
-		font-size: 13px;
+	.info-bar-needs {
+		padding-left: 16px;
 	}
 
 	.ring {
@@ -241,22 +289,35 @@ h2 {
 
 @container (max-width: 840px) {
 	.info-bar {
-		grid-template-columns: auto auto;
-		justify-content: center;
+		max-width: 100%;
 	}
 
-	.info-bar-center {
-		grid-column: 1 / -1;
-		grid-row: 1;
-		justify-self: center;
-		padding: 0;
-		border: 0;
+	/* No room beside the bar: the clock gets a slim line above it, level with the settings button. */
+	.world-clock {
+		position: static;
+		height: 40px;
+		flex: none;
+		flex-flow: row wrap;
+		align-content: center;
+		align-self: flex-start;
+		gap: 0 12px;
+	}
+
+	.cycle-track {
+		flex-basis: 100%;
 	}
 }
 
 @container (max-width: 590px) {
 	.info-bar {
 		grid-template-columns: auto;
+	}
+
+	.info-bar-needs {
+		padding: 10px 0 0;
+		border-width: 1px 0 0;
+		border-top-style: solid;
+		border-top-color: var(--card-border);
 	}
 }
 
@@ -1234,6 +1295,8 @@ h2 {
 	}
 
 	.settings-button {
+		top: 10px;
+		right: 10px;
 		background: transparent;
 		border-color: transparent;
 	}
