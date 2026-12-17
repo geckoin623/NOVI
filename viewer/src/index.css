@@ -8,6 +8,7 @@
 	--text-h: #f2f2f8;
 	--accent: #7dd3fc;
 	--accent-dim: rgba(125, 211, 252, 0.25);
+	--contact: #fda4af;
 	--mono: ui-monospace, Consolas, monospace;
 	--sans: system-ui, "Segoe UI", Roboto, sans-serif;
 
@@ -500,6 +501,46 @@ h2 {
 .feed > .feed-highlight:not(.status-message) {
 	background: #1d2c3b;
 	border-color: var(--accent);
+}
+
+/* Moments between N-0 and you stand out from everything it does on its own. */
+.feed > .contact:not(.status-message),
+.latest.contact {
+	background: #33212c;
+	border-color: #8f5565;
+}
+
+.feed > .contact:not(.status-message) {
+	box-shadow: inset 3px 0 0 var(--contact);
+}
+
+.feed > .contact.feed-highlight:not(.status-message) {
+	border-color: var(--accent);
+}
+
+.contact .feed-action {
+	color: var(--contact);
+}
+
+.contact-note {
+	margin: 8px 0 2px;
+	font-size: 13px;
+	color: var(--contact);
+}
+
+.contact-note + .feed-outcome {
+	opacity: 1;
+}
+
+.contact-badge {
+	padding: 1px 8px;
+	font-family: var(--mono);
+	font-size: 11px;
+	line-height: 1.5;
+	white-space: nowrap;
+	color: #2a1219;
+	background: var(--contact);
+	border-radius: 999px;
 }
 
 .entry-head {

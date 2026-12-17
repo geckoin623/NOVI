@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { DecideResult, MemoryEntry, NoviState } from "./types.js";
-import { resolveAction } from "./world/engine.js";
+import type { ActionId, Contact, DecideResult, MemoryEntry, NoviState } from "./types.js";
+import { resolveAction, type ResolvedAction } from "./world/engine.js";
 import { RECENT_MEMORY_WINDOW } from "./world/definition.js";
 import { isSleepDue, lastTickOfCycle, toNoviTime } from "./world/time.js";
 import { riseOverTime, applyNeedsDelta, varietyRelief } from "./mind/needs.js";
@@ -92,6 +92,11 @@ function wake(state: NoviState): void {
 	saveState(state);
 }
 
+function contactOf(action: ActionId, resolved: ResolvedAction): Contact | null {
+	if (action === "message" && resolved.valid) return "from-n0";
+	return resolved.foundSignOnMessageId || resolved.metSignOnMessageId ? "to-n0" : null;
+}
+
 async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	const before = { tick: state.tick, needs: state.needs, feelings: state.feelings };
 	state.tick += 1;
@@ -153,6 +158,8 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 		needs: state.needs,
 		feelings: state.feelings
 	};
+	const contact = contactOf(decision.action, resolved);
+	if (contact) entry.contact = contact;
 	state.shortTermMemory = addShortTermMemory(state.shortTermMemory, entry);
 	appendFeedLog(entry);
 
@@ -174,6 +181,16 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 
 	if (resolved.foundSignOnMessageId) {
 		state.messages = state.messages.map((m) => (m.id === resolved.foundSignOnMessageId && m.sign ? { ...m, sign: { ...m.sign, foundAtTick: state.tick } } : m));
+	}
+
+	if (resolved.metSignOnMessageId) {
+		state.messages = state.messages.map((m) =>
+			m.id === resolved.metSignOnMessageId && m.sign ? { ...m, sign: { ...m.sign, lastMetAtTick: state.tick, timesMetAgain: (m.sign.timesMetAgain ?? 0) + 1 } } : m
+		);
+	}
+
+	if (decision.action === "signal") {
+		state.lastCallAtTick = state.tick;
 	}
 
 	if (decision.action === "message" && resolved.valid) {

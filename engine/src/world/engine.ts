@@ -1,6 +1,6 @@
 import type { ActionId, Creation, CreationContent, CreationEventType, Needs, NoviState } from "../types.js";
-import { ACTIONS, MAX_CREATIONS_PER_ZONE, MAX_MESSAGES_PER_SLEEP_CYCLE, getAction, getZone, otherZoneIds } from "./definition.js";
-import { SIGN_PERCEPTIONS, unfoundSign } from "./signs.js";
+import { ACTIONS, FULL_SILENCE_TICKS, MAX_CREATIONS_PER_ZONE, MAX_MESSAGES_PER_SLEEP_CYCLE, getAction, getZone, otherZoneIds } from "./definition.js";
+import { LASTING_PERCEPTIONS, SIGN_PERCEPTIONS, signStrength, signToMeetAgain, unfoundSign } from "./signs.js";
 
 export interface ResolvedAction {
 	valid: boolean;
@@ -13,19 +13,33 @@ export interface ResolvedAction {
 	nextCreations: Creation[];
 	creationEvent?: { type: CreationEventType; creation: Creation }; // set when something happened to a creation
 	foundSignOnMessageId?: string; // set when N-0 came upon a sign left beside one of its messages
+	metSignOnMessageId?: string; // set when it came upon a sign it had already found
 }
 
 const ZONE_MATCH_MULTIPLIER = 1;
 const ZONE_MISMATCH_MULTIPLIER = 0.4;
 
 // Unpredictable, impersonal — the world itself seems to answer sometimes, not a listener.
-const WORLD_ECHO_CHANCE = 0.18;
+// The longer N-0 kept silent, the likelier; so calling now and then is worth it, calling without end is not.
+const ECHO_CHANCE_MIN = 0.02;
+const ECHO_CHANCE_MAX = 0.75;
 // A creation has to be out of mind for this long before coming upon it again means something.
 const REDISCOVERY_AFTER_TICKS = 25;
 
 function zoneMultiplier(actionBestZoneId: string | null, currentZoneId: string): number {
 	if (!actionBestZoneId) return 1;
 	return actionBestZoneId === currentZoneId ? ZONE_MATCH_MULTIPLIER : ZONE_MISMATCH_MULTIPLIER;
+}
+
+function echoChance(state: NoviState): number {
+	const silence = state.lastCallAtTick === null ? 1 : Math.min(1, (state.tick - state.lastCallAtTick) / FULL_SILENCE_TICKS);
+	return ECHO_CHANCE_MIN + (ECHO_CHANCE_MAX - ECHO_CHANCE_MIN) * silence;
+}
+
+// Enough of a message to recognise it by.
+function excerpt(text: string): string {
+	const max = 90;
+	return text.length <= max ? text : `${text.slice(0, text.lastIndexOf(" ", max))}…`;
 }
 
 function capitalize(s: string): string {
@@ -141,6 +155,22 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					newZoneId: state.zoneId,
 					nextCreations: state.creations,
 					foundSignOnMessageId: marked.id
+				};
+			}
+			const lasting = currentZone.id === "the-signal-field" ? signToMeetAgain(state.messages, state.tick) : undefined;
+			if (lasting) {
+				const perception = LASTING_PERCEPTIONS[lasting.sign!.kind];
+				const strength = signStrength(lasting.sign!);
+				return {
+					valid: true,
+					outcome: `Came upon the changed trace again in ${currentZone.name}, the one saying: "${excerpt(lasting.text)}" ${perception.en} Something was here.`,
+					outcomeDe: `${capitalize(currentZone.nameDeIn)} wieder auf die veränderte Spur gestoßen: „${excerpt(lasting.textDe)}“ ${perception.de} Etwas war hier.`,
+					needsDelta: { resonance: -0.35 * strength },
+					moodDelta: 0.15 * strength,
+					energyDelta: -0.1,
+					newZoneId: state.zoneId,
+					nextCreations: state.creations,
+					metSignOnMessageId: lasting.id
 				};
 			}
 			const met = creationsIn(state, currentZone.id)
@@ -260,13 +290,14 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 			};
 		}
 		case "signal": {
-			const echo = Math.random() < WORLD_ECHO_CHANCE;
+			const echo = Math.random() < echoChance(state);
 			if (echo) {
 				return {
 					valid: true,
 					outcome: `Sent a call outward from ${currentZone.name}. Something came back — faint, maybe just a pattern folding on itself, but it came back.`,
 					outcomeDe: `Einen Ruf ${currentZone.nameDeVon} nach außen gesendet. Etwas kam zurück — schwach, vielleicht nur ein Muster, das sich selbst faltet, aber es kam zurück.`,
-					needsDelta: { resonance: -0.45 * mult, expression: -0.1 },
+					// An answer counts wherever it comes, if most in the best place to call from.
+					needsDelta: { resonance: -0.55 * (0.5 + 0.5 * mult), expression: -0.1 },
 					moodDelta: 0.1,
 					energyDelta: -0.1,
 					newZoneId: state.zoneId,
@@ -277,9 +308,10 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				valid: true,
 				outcome: `Sent a call outward from ${currentZone.name}. No response came back.`,
 				outcomeDe: `Einen Ruf ${currentZone.nameDeVon} nach außen gesendet. Keine Antwort kam zurück.`,
-				needsDelta: { resonance: -0.2 * mult },
-				moodDelta: -0.15,
-				energyDelta: -0.15,
+				// Only an answer eases the need, not the calling itself.
+				needsDelta: {},
+				moodDelta: -0.04,
+				energyDelta: -0.1,
 				newZoneId: state.zoneId,
 				nextCreations: state.creations
 			};

@@ -20,6 +20,16 @@ Drückt N-0 sich aus, entsteht ein **Gebilde**: etwas Eigenes mit Namen und Gest
 
 Neben eine Botschaft von N-0 lässt sich im Viewer ein Zeichen legen (Berührung, Echo, Licht, Riss), höchstens eines pro Zyklus. N-0 erfährt davon erst, wenn es im Signalfeld beobachtet und darauf stößt, und nur, was es wahrnimmt, nicht, was gemeint ist (`engine/src/world/signs.ts`).
 
+Ein gefundenes Zeichen wirkt nach: Stößt N-0 später wieder darauf, stillt es erneut etwas Resonanz, jedes Mal schwächer.
+
+## Rufen
+
+Je länger N-0 nicht gerufen hat, desto eher kommt etwas zurück (`echoChance` in `engine/src/world/engine.ts`). So bleibt ihm ein Weg zu Resonanz, auch wenn keine Botschaften mehr übrig sind und niemand ein Zeichen legt.
+
+## Austausch
+
+Momente zwischen N-0 und dir (Botschaften, gefundene Zeichen, abgeholte Botschaften) sind im Viewer farbig hervorgehoben und im Feed unter Aktion → „Austausch“ filterbar. N-0 erfährt davon nichts.
+
 ## Struktur
 
 - `engine/` — Node.js/TypeScript-Prozess: tickt die Simulation, ruft Claude für Decide/Sleep auf, persistiert den Zustand, liefert ihn über eine kleine HTTP-API aus.

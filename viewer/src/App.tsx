@@ -46,7 +46,7 @@ const ACTION_LABELS: Record<Lang, Record<string, string>> = {
 	de: { move: "wandern", rest: "ruhen", observe: "beobachten", express: "ausdrücken", shape: "umformen", dissolve: "auflösen", signal: "rufen", message: "Botschaft hinterlassen", "message-received": "Botschaft abgeholt" }
 };
 
-// What N-0 itself can do. Older feed entries may also hold "message-received", which no longer occurs.
+// What N-0 itself can do; "message-received" is what you did, found under contact.
 const FILTER_ACTIONS = Object.keys(ACTION_LABELS.en).filter((action) => action !== "message-received");
 
 const ZONE_NAMES: Record<Lang, Record<string, string>> = {
@@ -111,6 +111,11 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		pageOf: "Page",
 		filterAction: "Action",
 		filterZone: "Place",
+		contact: "Between you two",
+		contactFrom: "N-0 → you",
+		contactTo: "you → N-0",
+		youTookMessage: "You took this message.",
+		foundYourSign: "Right after this thought, N-0 came upon your sign:",
 		allActions: "All",
 		allZones: "All",
 		noMatches: "Nothing like this."
@@ -153,6 +158,11 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		pageOf: "Seite",
 		filterAction: "Aktion",
 		filterZone: "Ort",
+		contact: "Austausch",
+		contactFrom: "N-0 → du",
+		contactTo: "du → N-0",
+		youTookMessage: "Du hast diese Botschaft abgeholt.",
+		foundYourSign: "Nach diesem Gedanken stieß N-0 auf dein Zeichen:",
 		allActions: "Alle",
 		allZones: "Alle",
 		noMatches: "Nichts Passendes."
@@ -292,6 +302,8 @@ function App() {
 	}, [reaction]);
 
 	const latestTick = state?.shortTermMemory.at(-1)?.tick;
+	// Taking a message adds a feed entry without a tick passing.
+	const messageCount = state?.messages.length;
 	useEffect(() => {
 		if (latestTick === undefined) return;
 		let cancelled = false;
@@ -303,7 +315,7 @@ function App() {
 		return () => {
 			cancelled = true;
 		};
-	}, [feedQuery, latestTick]);
+	}, [feedQuery, latestTick, messageCount]);
 
 	// Life stories can only grow when a tick has passed.
 	useEffect(() => {
@@ -357,6 +369,8 @@ function App() {
 	const zoneName = (zoneId: string) => ZONE_NAMES[lang][zoneId] ?? zoneId;
 	const actionLabel = (action: string) => ACTION_LABELS[lang][action] ?? action;
 
+	const contactBadge = (contact: MemoryEntry["contact"]) => contact && <span className="contact-badge">{contact === "from-n0" ? t.contactFrom : t.contactTo}</span>;
+
 	const noviTimeLabel = (absoluteTick: number) => {
 		const { cycle, tick } = toNoviTime(absoluteTick);
 		return `${t.cycle} ${cycle} · ${t.tick} ${tick}`;
@@ -392,7 +406,7 @@ function App() {
 			// Reaches back past the moment itself, to see which page holds the first thought after it.
 			const before = (latestTick ?? state.tick) + 1;
 			const { entries, total } = await fetchFeed({ before, limit: before - foundAt + FEED_PAGE_SIZE });
-			const target = entries.findLast((e) => e.tick > foundAt)?.tick ?? foundAt;
+			const target = entries.findLast((e) => e.tick > foundAt && e.action !== "message-received")?.tick ?? foundAt;
 			const pageIndex = Math.max(0, Math.floor(entries.findIndex((e) => e.tick === target) / FEED_PAGE_SIZE));
 			const query: FeedQuery = { ...ALL_FEED, page: pageIndex + 1, before: pageIndex === 0 ? null : before };
 			setFeedQuery(query);
@@ -487,9 +501,9 @@ function App() {
 				/>
 				<div className="latest-slot">
 					{latestEntry && (
-						<button key={latestEntry.tick} className="latest" onClick={handleOpenLatest}>
+						<button key={latestEntry.tick} className={latestEntry.contact ? "latest contact" : "latest"} onClick={handleOpenLatest}>
 							<span className="latest-meta">
-								{noviTimeLabel(latestEntry.tick)} · <span className="feed-action">{actionLabel(latestEntry.action)}</span>
+								{noviTimeLabel(latestEntry.tick)} · <span className="feed-action">{actionLabel(latestEntry.action)}</span> {contactBadge(latestEntry.contact)}
 							</span>
 							<span className="latest-text">"{lang === "de" ? latestEntry.reasonDe : latestEntry.reason}"</span>
 						</button>
@@ -567,6 +581,7 @@ function App() {
 							<span>{t.filterAction}</span>
 							<select value={feedQuery.action} onChange={(e) => handleFilterChange(e.target.value, feedQuery.zoneId)}>
 								<option value="">{t.allActions}</option>
+								<option value="contact">{t.contact}</option>
 								{FILTER_ACTIONS.map((action) => (
 									<option key={action} value={action}>
 										{actionLabel(action)}
@@ -589,20 +604,22 @@ function App() {
 					<ul className={feed?.query === feedQuery ? "feed" : "feed feed-loading"}>
 						{feed?.entries.map((entry) => (
 							<li
-								key={entry.tick}
+								key={`${entry.tick}-${entry.action}-${entry.reason}`}
 								ref={entry.tick === reaction?.target ? reactionRef : undefined}
-								className={entry.tick === reaction?.target || entry.tick === reaction?.foundAt ? "feed-highlight" : undefined}
+								className={[entry.contact && "contact", (entry.tick === reaction?.target || entry.tick === reaction?.foundAt) && "feed-highlight"].filter(Boolean).join(" ") || undefined}
 							>
 								<div className="entry-head">
 									<span className="feed-action">
 										{actionLabel(entry.action)}
 										{entry.target && entry.action !== "move" && ZONE_NAMES[lang][entry.target] ? ` → ${zoneName(entry.target)}` : ""}
 									</span>
+									{contactBadge(entry.contact)}
 									<span className="feed-tick">
 										{zoneName(entry.zoneId)} · {noviTimeLabel(entry.tick)}
 									</span>
 								</div>
 								<p className="feed-reason">"{lang === "de" ? entry.reasonDe : entry.reason}"</p>
+								{entry.contact === "to-n0" && <p className="contact-note">{entry.action === "message-received" ? t.youTookMessage : t.foundYourSign}</p>}
 								<p className="feed-outcome">{lang === "de" ? entry.outcomeDe : entry.outcome}</p>
 								{entry.needs && entry.feelings && <MiniGauges groups={[feelingGauges(entry.feelings), needGauges(entry.needs)]} />}
 							</li>

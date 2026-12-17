@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage } from "node:http";
 import type { NoviState } from "./types.js";
 import type { SchedulerController } from "./scheduler.js";
-import { readFeedLog } from "./persistence/feedLog.js";
+import { appendFeedLog, readFeedLog } from "./persistence/feedLog.js";
 import { readCreationLog } from "./persistence/creationLog.js";
 import { saveState } from "./persistence/store.js";
 import { applyNeedsDelta } from "./mind/needs.js";
@@ -64,6 +64,21 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 				state.needs = applyNeedsDelta(state.needs, { resonance: -0.3 });
 				state.feelings = applyFeelingsDelta(state.feelings, 0.2, 0);
 				state.pendingAcknowledgements = [...state.pendingAcknowledgements, { text: deleted.text, textDe: deleted.textDe, sinceTick: state.tick }];
+				// For the viewer's archive only; N-0 gets to notice it through its pendingAcknowledgements.
+				appendFeedLog({
+					tick: state.tick,
+					zoneId: "the-signal-field",
+					action: "message-received",
+					target: null,
+					reason: deleted.text,
+					reasonDe: deleted.textDe,
+					outcome: "The message that was left behind is gone from where it was placed. Something out there took it.",
+					outcomeDe: "Die hinterlassene Botschaft ist von dort verschwunden, wo sie lag. Etwas da draußen hat sie aufgenommen.",
+					moodDelta: 0.2,
+					needs: state.needs,
+					feelings: state.feelings,
+					contact: "to-n0"
+				});
 			}
 			state.messages = state.messages.filter((m) => m.id !== id);
 			saveState(state);

@@ -38,6 +38,10 @@ export interface ZoneDefinition {
 	descriptionDe: string;
 }
 
+// A moment that truly passed between N-0 and whoever is outside, and which way it went. Only for the
+// viewer: N-0 itself is never told that there is someone.
+export type Contact = "from-n0" | "to-n0";
+
 export interface MemoryEntry {
 	tick: number;
 	zoneId: string;
@@ -50,6 +54,7 @@ export interface MemoryEntry {
 	moodDelta: number;
 	needs: Needs;
 	feelings: Feelings;
+	contact?: Contact;
 }
 
 // What one action actually did to N-0, once. null where a limit was hit, so the full effect couldn't show:
@@ -83,6 +88,9 @@ export interface Sign {
 	kind: SignKind;
 	leftAtTick: number;
 	foundAtTick: number | null;
+	// Finding it isn't the end: N-0 can come upon it again, though it fades a little each time.
+	lastMetAtTick?: number;
+	timesMetAgain?: number;
 }
 
 export interface Message {
@@ -154,6 +162,8 @@ export interface NoviState {
 	messagesWrittenSinceLastSleep: number;
 	// Kept apart from the messages, so deleting one can't free up another sign in the same cycle.
 	lastSignAtTick: number | null;
+	// When N-0 last called outward: the longer ago, the likelier something comes back.
+	lastCallAtTick: number | null;
 	// While asleep, ticks still count (Novi time passes) but nothing else happens until sleepUntilTick is reached.
 	isAsleep: boolean;
 	sleepUntilTick: number | null;

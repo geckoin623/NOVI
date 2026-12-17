@@ -36,6 +36,9 @@ export const ZONES: ZoneDefinition[] = [
 // How many "message" actions N-0 may resolve within a single sleep cycle (reset at each sleep).
 export const MAX_MESSAGES_PER_SLEEP_CYCLE = 3;
 
+// After this long without calling, a call carries as far as it ever will.
+export const FULL_SILENCE_TICKS = 40;
+
 // How many creations a single zone can hold. Once full, N-0 has to reshape or let go of one, or go elsewhere.
 export const MAX_CREATIONS_PER_ZONE = 4;
 
@@ -112,8 +115,8 @@ export const ACTIONS: ActionDefinition[] = [
 		id: "signal",
 		label: "signal",
 		labelDe: "rufen",
-		description: "Send a call outward, in case something is listening.",
-		descriptionDe: "Einen Ruf nach außen senden, falls etwas zuhört.",
+		description: "Send a call outward, in case something is listening. After a long silence it carries far; repeated soon after the last one, it hardly carries at all.",
+		descriptionDe: "Einen Ruf nach außen senden, falls etwas zuhört. Nach langer Stille trägt er weit, kurz nach dem letzten kaum.",
 		requiresTarget: null,
 		bestZoneId: "the-hollow",
 		availableOnlyInZoneId: null

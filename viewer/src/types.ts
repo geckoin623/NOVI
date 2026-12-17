@@ -16,6 +16,7 @@ export interface MemoryEntry {
 	moodDelta: number;
 	needs: Record<string, number>; // older entries carry needs N-0 no longer has
 	feelings: { mood: number; energy: number; boredom?: number }; // boredom was a feeling once
+	contact?: "from-n0" | "to-n0"; // a moment between N-0 and you
 }
 
 export interface LongTermMemory {
@@ -38,7 +39,7 @@ export interface Message {
 	tick: number;
 	text: string;
 	textDe: string;
-	sign?: { kind: SignKind; leftAtTick: number; foundAtTick: number | null };
+	sign?: { kind: SignKind; leftAtTick: number; foundAtTick: number | null; timesMetAgain?: number };
 }
 
 export interface Creation {

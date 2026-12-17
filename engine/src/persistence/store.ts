@@ -55,6 +55,13 @@ export function loadOrCreateState(): NoviState {
 			parsed.messagesWrittenSinceLastSleep = parsed.messages.filter((m) => m.tick > parsed.lastSleepAtTick).length;
 		}
 		parsed.lastSignAtTick ??= null;
+		if (parsed.lastCallAtTick === undefined) {
+			parsed.lastCallAtTick = parsed.shortTermMemory.filter((m) => m.action === "signal").at(-1)?.tick ?? null;
+			// What N-0 learned about calling is from a time when it hardly ever worked; it gets to find out anew.
+			for (const key of Object.keys(parsed.experience ?? {})) {
+				if (key.startsWith("signal:")) delete parsed.experience[key];
+			}
+		}
 		if (typeof parsed.isAsleep !== "boolean") {
 			parsed.isAsleep = false;
 		}
@@ -86,6 +93,7 @@ export function loadOrCreateState(): NoviState {
 		pendingAcknowledgements: [],
 		messagesWrittenSinceLastSleep: 0,
 		lastSignAtTick: null,
+		lastCallAtTick: null,
 		isAsleep: false,
 		sleepUntilTick: null
 	};
