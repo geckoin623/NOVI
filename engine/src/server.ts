@@ -3,6 +3,8 @@ import type { NoviState } from "./types.js";
 import type { SchedulerController } from "./scheduler.js";
 import { appendFeedLog, readFeedLog } from "./persistence/feedLog.js";
 import { readCreationLog } from "./persistence/creationLog.js";
+import { readConversation } from "./persistence/conversation.js";
+import { readCycle } from "./persistence/cycleReview.js";
 import { saveState } from "./persistence/store.js";
 import { applyNeedsDelta } from "./mind/needs.js";
 import { applyFeelingsDelta } from "./mind/feelings.js";
@@ -49,6 +51,19 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 			return;
 		}
 
+		if (req.url === "/conversation" && req.method === "GET") {
+			res.setHeader("Content-Type", "application/json");
+			res.end(JSON.stringify(readConversation(getState())));
+			return;
+		}
+
+		const cyclePath = req.url?.match(/^\/cycles\/([1-9]\d*)$/);
+		if (cyclePath && req.method === "GET") {
+			res.setHeader("Content-Type", "application/json");
+			res.end(JSON.stringify(readCycle(Number(cyclePath[1]))));
+			return;
+		}
+
 		if (req.url === "/creation-log" && req.method === "GET") {
 			res.setHeader("Content-Type", "application/json");
 			res.end(JSON.stringify(readCreationLog()));
@@ -76,8 +91,7 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 					outcomeDe: "Die hinterlassene Botschaft ist von dort verschwunden, wo sie lag. Etwas da draußen hat sie aufgenommen.",
 					moodDelta: 0.2,
 					needs: state.needs,
-					feelings: state.feelings,
-					contact: "to-n0"
+					feelings: state.feelings
 				});
 			}
 			state.messages = state.messages.filter((m) => m.id !== id);

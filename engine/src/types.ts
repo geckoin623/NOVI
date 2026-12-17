@@ -38,10 +38,6 @@ export interface ZoneDefinition {
 	descriptionDe: string;
 }
 
-// A moment that truly passed between N-0 and whoever is outside, and which way it went. Only for the
-// viewer: N-0 itself is never told that there is someone.
-export type Contact = "from-n0" | "to-n0";
-
 export interface MemoryEntry {
 	tick: number;
 	zoneId: string;
@@ -54,7 +50,6 @@ export interface MemoryEntry {
 	moodDelta: number;
 	needs: Needs;
 	feelings: Feelings;
-	contact?: Contact;
 }
 
 // What one action actually did to N-0, once. null where a limit was hit, so the full effect couldn't show:

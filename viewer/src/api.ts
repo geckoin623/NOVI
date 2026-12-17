@@ -1,4 +1,4 @@
-import type { CreationLogEntry, MemoryEntry, NoviState, SignKind } from "./types";
+import type { CreationLogEntry, CycleReview, Exchange, MemoryEntry, NoviState, SignKind } from "./types";
 
 // Same host the viewer was opened from, so other devices on the network reach the engine too.
 const ENGINE_URL = import.meta.env.VITE_ENGINE_URL ?? `http://${window.location.hostname}:4310`;
@@ -72,6 +72,22 @@ export async function fetchCreationLog(): Promise<CreationLogEntry[]> {
 		throw new Error(`Engine responded with ${res.status}`);
 	}
 	return res.json() as Promise<CreationLogEntry[]>;
+}
+
+export async function fetchConversation(): Promise<Exchange[]> {
+	const res = await fetch(`${ENGINE_URL}/conversation`);
+	if (!res.ok) {
+		throw new Error(`Engine responded with ${res.status}`);
+	}
+	return res.json() as Promise<Exchange[]>;
+}
+
+export async function fetchCycle(cycle: number): Promise<CycleReview> {
+	const res = await fetch(`${ENGINE_URL}/cycles/${cycle}`);
+	if (!res.ok) {
+		throw new Error(`Engine responded with ${res.status}`);
+	}
+	return res.json() as Promise<CycleReview>;
 }
 
 export async function leaveSign(id: string, kind: SignKind): Promise<void> {

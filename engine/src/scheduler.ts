@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { ActionId, Contact, DecideResult, MemoryEntry, NoviState } from "./types.js";
-import { resolveAction, type ResolvedAction } from "./world/engine.js";
+import type { DecideResult, MemoryEntry, NoviState } from "./types.js";
+import { resolveAction } from "./world/engine.js";
 import { RECENT_MEMORY_WINDOW } from "./world/definition.js";
 import { isSleepDue, lastTickOfCycle, toNoviTime } from "./world/time.js";
 import { riseOverTime, applyNeedsDelta, varietyRelief } from "./mind/needs.js";
@@ -92,11 +92,6 @@ function wake(state: NoviState): void {
 	saveState(state);
 }
 
-function contactOf(action: ActionId, resolved: ResolvedAction): Contact | null {
-	if (action === "message" && resolved.valid) return "from-n0";
-	return resolved.foundSignOnMessageId || resolved.metSignOnMessageId ? "to-n0" : null;
-}
-
 async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	const before = { tick: state.tick, needs: state.needs, feelings: state.feelings };
 	state.tick += 1;
@@ -158,8 +153,6 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 		needs: state.needs,
 		feelings: state.feelings
 	};
-	const contact = contactOf(decision.action, resolved);
-	if (contact) entry.contact = contact;
 	state.shortTermMemory = addShortTermMemory(state.shortTermMemory, entry);
 	appendFeedLog(entry);
 

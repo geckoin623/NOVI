@@ -26,9 +26,13 @@ Ein gefundenes Zeichen wirkt nach: Stößt N-0 später wieder darauf, stillt es 
 
 Je länger N-0 nicht gerufen hat, desto eher kommt etwas zurück (`echoChance` in `engine/src/world/engine.ts`). So bleibt ihm ein Weg zu Resonanz, auch wenn keine Botschaften mehr übrig sind und niemand ein Zeichen legt.
 
-## Austausch
+## Gespräch
 
-Momente zwischen N-0 und dir (Botschaften, gefundene Zeichen, abgeholte Botschaften) sind im Viewer farbig hervorgehoben und im Feed unter Aktion → „Austausch“ filterbar. N-0 erfährt davon nichts.
+Der Viewer stellt zu jeder Botschaft zusammen, was daraus wurde: dein Zeichen, wann N-0 es fand, sein erster Gedanke danach und ob du die Botschaft mitgenommen hast (`engine/src/persistence/conversation.ts`). N-0 erfährt von diesem Zusammenhang nichts.
+
+## Zyklus-Rückblick
+
+Zeigt für jeden Zyklus, was auffällt (in Sätzen, `viewer/src/findings.ts`), und den Verlauf von Bedürfnissen, Stimmung und Energie. Alles wird aus dem Feed-Archiv berechnet, ohne KI-Aufruf.
 
 ## Struktur
 

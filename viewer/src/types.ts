@@ -16,7 +16,6 @@ export interface MemoryEntry {
 	moodDelta: number;
 	needs: Record<string, number>; // older entries carry needs N-0 no longer has
 	feelings: { mood: number; energy: number; boredom?: number }; // boredom was a feeling once
-	contact?: "from-n0" | "to-n0"; // a moment between N-0 and you
 }
 
 export interface LongTermMemory {
@@ -40,6 +39,28 @@ export interface Message {
 	text: string;
 	textDe: string;
 	sign?: { kind: SignKind; leftAtTick: number; foundAtTick: number | null; timesMetAgain?: number };
+}
+
+// Mirrors engine/src/persistence/conversation.ts: one message and everything that came of it.
+export interface Exchange {
+	id: string;
+	tick: number;
+	text: string;
+	textDe: string;
+	isThere: boolean;
+	takenAtTick: number | null;
+	sign: { kind: SignKind; leftAtTick: number | null; foundAtTick: number | null } | null;
+	reaction: { tick: number; text: string; textDe: string } | null;
+	metAgainAtTicks: number[];
+}
+
+// Mirrors engine/src/persistence/cycleReview.ts
+export type CycleEventType = "message" | "taken" | "sign" | "answered" | "unanswered";
+
+export interface CycleReview {
+	cycle: number;
+	points: { tick: number; action: string; zoneId: string; needs: Record<string, number>; mood: number; energy: number }[];
+	events: { tick: number; type: CycleEventType }[];
 }
 
 export interface Creation {
