@@ -134,7 +134,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					valid: true,
 					outcome: `Came upon "${met.name}" again in ${currentZone.name}, made earlier and still here: ${met.form}`,
 					outcomeDe: `${capitalize(currentZone.nameDeIn)} wieder auf „${met.nameDe}“ gestoßen, früher erschaffen und noch immer da: ${met.formDe}`,
-					needsDelta: { drift: -0.45 * mult, resonance: -0.15 },
+					// Lifts the mood but leaves resonance alone: that need is for something other than N-0 itself.
+					needsDelta: { drift: -0.45 * mult },
 					moodDelta: 0.18 * mult,
 					energyDelta: -0.1,
 					newZoneId: state.zoneId,

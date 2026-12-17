@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { NoviState, SleepResult } from "../types.js";
 import { SLEEP_TICKS_PER_CYCLE, TICKS_PER_CYCLE, toNoviTime } from "../world/time.js";
-import { GERMAN_STYLE } from "./language.js";
+import { GERMAN_STYLE, toLatin } from "./language.js";
 import { shortTermMemorySinceLastSleep } from "./memory.js";
 import { MODEL, toPromptJson } from "./model.js";
 
@@ -17,7 +17,7 @@ function truncateAtWord(s: string, max: number): string {
 	return (lastSpace > 0 ? cut.slice(0, lastSpace) : cut).trimEnd() + "…";
 }
 
-const truncated = z.string().transform((s) => truncateAtWord(s, MAX_SUMMARY_LENGTH));
+const truncated = z.string().transform((s) => truncateAtWord(toLatin(s), MAX_SUMMARY_LENGTH));
 
 const SleepSchema = z.object({
 	promotedSummaries: z
