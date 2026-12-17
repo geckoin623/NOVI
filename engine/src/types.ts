@@ -9,10 +9,10 @@ export type PersonalityTraits = Record<PersonalityTraitKey, number>;
 export interface Feelings {
 	mood: number; // -1..1
 	energy: number; // -1..1
-	boredom: number; // 0..1, rises while repeating the same action in the same zone, resets on variety
+	boredom: number; // 0..1, how monotonous the recent past was; falls gradually with variety
 }
 
-export type ActionId = "move" | "rest" | "observe" | "express" | "signal" | "message" | "message-received";
+export type ActionId = "move" | "rest" | "observe" | "express" | "signal" | "message" | "shape" | "dissolve" | "message-received";
 
 export interface ActionDefinition {
 	id: ActionId;
@@ -20,7 +20,7 @@ export interface ActionDefinition {
 	labelDe: string;
 	description: string;
 	descriptionDe: string;
-	requiresTarget: "zone" | null;
+	requiresTarget: "zone" | "creation" | null;
 	bestZoneId: string | null; // zone where this action is most effective
 	availableOnlyInZoneId: string | null; // zone this action is restricted to, if any
 }
@@ -70,6 +70,22 @@ export interface Message {
 	textDe: string;
 }
 
+// Something N-0 made by expressing itself: it stays in its zone until N-0 reshapes or dissolves it.
+export interface Creation {
+	id: string;
+	zoneId: string;
+	name: string;
+	nameDe: string;
+	form: string; // what it is like, in N-0's own words
+	formDe: string;
+	createdAtTick: number;
+	lastShapedAtTick: number;
+	timesShaped: number;
+	lastMetAtTick: number; // last time N-0 made, reshaped or came upon it
+}
+
+export type CreationContent = Pick<Creation, "name" | "nameDe" | "form" | "formDe">;
+
 // Captured when a message is deleted from outside (the viewer), before it's removed from
 // state.messages. Stays visible to decide() for a window of ticks (see NOTICE_LINGER_TICKS)
 // rather than forcing a reaction on the very next one — N-0 may pick up on it whenever it wants to.
@@ -90,7 +106,7 @@ export interface NoviState {
 	longTermMemory: LongTermMemory[];
 	personality: PersonalityNote[];
 	lastSleepAtTick: number;
-	zoneTraces: Record<string, number>;
+	creations: Creation[];
 	messages: Message[];
 	pendingAcknowledgements: PendingAcknowledgement[];
 	// Counts only successfully written messages since the last sleep — unlike state.messages.length,
@@ -106,6 +122,7 @@ export interface DecideResult {
 	target: string | null;
 	reason: string;
 	reasonDe: string;
+	creation: CreationContent | null; // only for "express" and "shape"
 }
 
 export interface SleepResult {

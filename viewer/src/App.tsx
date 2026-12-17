@@ -21,8 +21,8 @@ const TRAIT_LABELS: Record<Lang, Record<PersonalityTraitKey, string>> = {
 };
 
 const ACTION_LABELS: Record<Lang, Record<string, string>> = {
-	en: { move: "move", rest: "rest", observe: "observe", express: "express", signal: "signal", message: "message", "message-received": "message received" },
-	de: { move: "wandern", rest: "ruhen", observe: "beobachten", express: "ausdrücken", signal: "rufen", message: "Botschaft hinterlassen", "message-received": "Botschaft abgeholt" }
+	en: { move: "move", rest: "rest", observe: "observe", express: "express", shape: "reshape", dissolve: "dissolve", signal: "signal", message: "message", "message-received": "message received" },
+	de: { move: "wandern", rest: "ruhen", observe: "beobachten", express: "ausdrücken", shape: "umformen", dissolve: "auflösen", signal: "rufen", message: "Botschaft hinterlassen", "message-received": "Botschaft abgeholt" }
 };
 
 const ZONE_NAMES: Record<Lang, Record<string, string>> = {
@@ -55,6 +55,9 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		noPersonality: "No discernible patterns yet.",
 		messages: "Messages",
 		noMessages: "No messages yet.",
+		creations: "Creations",
+		noCreations: "Nothing created yet.",
+		reshaped: "reshaped",
 		deleteMessage: "Delete",
 		prevPage: "Newer",
 		nextPage: "Older",
@@ -86,6 +89,9 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		noPersonality: "Noch keine erkennbaren Muster.",
 		messages: "Botschaften",
 		noMessages: "Noch keine Botschaften.",
+		creations: "Gebilde",
+		noCreations: "Noch nichts erschaffen.",
+		reshaped: "umgeformt",
 		deleteMessage: "Löschen",
 		prevPage: "Neuere",
 		nextPage: "Ältere",
@@ -371,6 +377,7 @@ function App() {
 				mood={state.feelings.mood}
 				energy={state.feelings.energy}
 				zoneLabel={zoneName}
+				creations={state.creations.map((c) => ({ id: c.id, zoneId: c.zoneId, name: lang === "de" ? c.nameDe : c.name }))}
 			/>
 
 			<section className="panel">
@@ -378,6 +385,25 @@ function App() {
 				{Object.entries(state.needs).map(([key, value]) => (
 					<Bar key={key} label={NEED_LABELS[lang][key] ?? key} value={value} />
 				))}
+			</section>
+
+			<section className="panel">
+				<h2>{t.creations}</h2>
+				<ul className="longterm">
+					{[...state.creations]
+						.sort((a, b) => b.lastShapedAtTick - a.lastShapedAtTick)
+						.map((c) => (
+							<li key={c.id} className="creation-entry">
+								<p className="creation-name">{lang === "de" ? c.nameDe : c.name}</p>
+								<p>{lang === "de" ? c.formDe : c.form}</p>
+								<p className="feed-stats">
+									{zoneName(c.zoneId)} · {noviTimeLabel(c.createdAtTick)}
+									{c.timesShaped > 0 ? ` · ${c.timesShaped}× ${t.reshaped}` : ""}
+								</p>
+							</li>
+						))}
+					{state.creations.length === 0 && <li className="status-message">{t.noCreations}</li>}
+				</ul>
 			</section>
 
 			<section className="panel">
@@ -419,7 +445,7 @@ function App() {
 							<span className="feed-zone">{zoneName(entry.zoneId)}</span>{" "}
 							<span className="feed-action">
 								{actionLabel(entry.action)}
-								{entry.target && entry.action !== "move" ? ` → ${zoneName(entry.target)}` : ""}
+								{entry.target && entry.action !== "move" && ZONE_NAMES[lang][entry.target] ? ` → ${zoneName(entry.target)}` : ""}
 							</span>
 							<p className="feed-reason">"{lang === "de" ? entry.reasonDe : entry.reason}"</p>
 							<p className="feed-outcome">{lang === "de" ? entry.outcomeDe : entry.outcome}</p>

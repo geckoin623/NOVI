@@ -355,6 +355,24 @@ h2 {
 	font-style: italic;
 }
 
+.creation-entry {
+	border-left: 2px solid #c4b5fd;
+	padding-left: 12px;
+}
+
+.creation-entry p {
+	margin: 0;
+}
+
+.creation-entry .creation-name {
+	color: #c4b5fd;
+	margin-bottom: 2px;
+}
+
+.creation-entry .feed-stats {
+	margin-top: 6px;
+}
+
 .delete-message {
 	flex-shrink: 0;
 	font-family: var(--mono);
@@ -437,6 +455,11 @@ h2 {
 	font-size: 3.2px;
 	text-transform: uppercase;
 	letter-spacing: 0.5px;
+}
+
+.world-creation {
+	fill: #c4b5fd;
+	opacity: 0.85;
 }
 
 .world-entity,

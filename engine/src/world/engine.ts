@@ -1,5 +1,5 @@
-import type { ActionId, Needs, NoviState } from "../types.js";
-import { ACTIONS, MAX_MESSAGES_PER_SLEEP_CYCLE, getAction, getZone, otherZoneIds } from "./definition.js";
+import type { ActionId, Creation, CreationContent, Needs, NoviState } from "../types.js";
+import { ACTIONS, MAX_CREATIONS_PER_ZONE, MAX_MESSAGES_PER_SLEEP_CYCLE, getAction, getZone, otherZoneIds } from "./definition.js";
 
 export interface ResolvedAction {
 	valid: boolean;
@@ -9,7 +9,7 @@ export interface ResolvedAction {
 	moodDelta: number;
 	energyDelta: number;
 	newZoneId: string;
-	nextZoneTraces: Record<string, number>;
+	nextCreations: Creation[];
 }
 
 const ZONE_MATCH_MULTIPLIER = 1;
@@ -17,7 +17,8 @@ const ZONE_MISMATCH_MULTIPLIER = 0.4;
 
 // Unpredictable, impersonal — the world itself seems to answer sometimes, not a listener.
 const WORLD_ECHO_CHANCE = 0.18;
-const TRACE_REDISCOVERY_WINDOW_TICKS = 60;
+// A creation has to be out of mind for this long before coming upon it again means something.
+const REDISCOVERY_AFTER_TICKS = 25;
 
 function zoneMultiplier(actionBestZoneId: string | null, currentZoneId: string): number {
 	if (!actionBestZoneId) return 1;
@@ -28,9 +29,16 @@ function capitalize(s: string): string {
 	return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
+export function creationsIn(state: NoviState, zoneId: string): Creation[] {
+	return state.creations.filter((c) => c.zoneId === zoneId);
+}
+
 export function availableActionsFor(state: NoviState): { id: ActionId; label: string; labelDe: string; description: string; descriptionDe: string; requiresTarget: boolean; validTargets: string[] | null }[] {
+	const here = creationsIn(state, state.zoneId);
 	return ACTIONS.filter((a) => {
 		if (a.availableOnlyInZoneId && a.availableOnlyInZoneId !== state.zoneId) return false;
+		if (a.requiresTarget === "creation" && here.length === 0) return false;
+		if (a.id === "express" && here.length >= MAX_CREATIONS_PER_ZONE) return false;
 		return true;
 	}).map((a) => ({
 		id: a.id,
@@ -39,11 +47,11 @@ export function availableActionsFor(state: NoviState): { id: ActionId; label: st
 		description: a.description,
 		descriptionDe: a.descriptionDe,
 		requiresTarget: a.requiresTarget !== null,
-		validTargets: a.requiresTarget === "zone" ? otherZoneIds(state.zoneId) : null
+		validTargets: a.requiresTarget === "zone" ? otherZoneIds(state.zoneId) : a.requiresTarget === "creation" ? here.map((c) => c.id) : null
 	}));
 }
 
-export function resolveAction(state: NoviState, action: ActionId, target: string | null): ResolvedAction {
+export function resolveAction(state: NoviState, action: ActionId, target: string | null, content: CreationContent | null = null): ResolvedAction {
 	const def = getAction(action);
 	const currentZone = getZone(state.zoneId);
 
@@ -56,7 +64,7 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 			moodDelta: -0.05,
 			energyDelta: 0,
 			newZoneId: state.zoneId,
-			nextZoneTraces: state.zoneTraces
+			nextCreations: state.creations
 		};
 	}
 
@@ -71,7 +79,7 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				moodDelta: -0.05,
 				energyDelta: -0.05,
 				newZoneId: state.zoneId,
-				nextZoneTraces: state.zoneTraces
+				nextCreations: state.creations
 			};
 		}
 		const destination = getZone(target)!;
@@ -83,7 +91,21 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 			moodDelta: 0.02,
 			energyDelta: -0.15,
 			newZoneId: destination.id,
-			nextZoneTraces: state.zoneTraces
+			nextCreations: state.creations
+		};
+	}
+
+	const targetCreation = def.requiresTarget === "creation" ? creationsIn(state, state.zoneId).find((c) => c.id === target) : undefined;
+	if (def.requiresTarget === "creation" && !targetCreation) {
+		return {
+			valid: false,
+			outcome: `Reaches for something of its own in ${currentZone.name}, but nothing like that is here.`,
+			outcomeDe: `Greift ${currentZone.nameDeIn} nach etwas Eigenem, aber nichts dergleichen ist hier.`,
+			needsDelta: {},
+			moodDelta: -0.05,
+			energyDelta: -0.05,
+			newZoneId: state.zoneId,
+			nextCreations: state.creations
 		};
 	}
 
@@ -99,22 +121,22 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				moodDelta: 0.05 * mult,
 				energyDelta: 0.4 * mult,
 				newZoneId: state.zoneId,
-				nextZoneTraces: state.zoneTraces
+				nextCreations: state.creations
 			};
 		case "observe": {
-			const traceTick = state.zoneTraces[currentZone.id];
-			const foundTrace = traceTick !== undefined && state.tick - traceTick <= TRACE_REDISCOVERY_WINDOW_TICKS;
-			if (foundTrace) {
-				const { [currentZone.id]: _removed, ...rest } = state.zoneTraces;
+			const met = creationsIn(state, currentZone.id)
+				.filter((c) => state.tick - c.lastMetAtTick >= REDISCOVERY_AFTER_TICKS)
+				.sort((a, b) => a.lastMetAtTick - b.lastMetAtTick)[0];
+			if (met) {
 				return {
 					valid: true,
-					outcome: `Found a trace left behind earlier in ${currentZone.name} — the place held onto it.`,
-					outcomeDe: `Eine zuvor hinterlassene Spur ${currentZone.nameDeIn} wiedergefunden — der Ort hat sie bewahrt.`,
+					outcome: `Came upon "${met.name}" again in ${currentZone.name}, made earlier and still here: ${met.form}`,
+					outcomeDe: `${capitalize(currentZone.nameDeIn)} wieder auf „${met.nameDe}“ gestoßen, früher erschaffen und noch immer da: ${met.formDe}`,
 					needsDelta: { drift: -0.45 * mult, resonance: -0.15 },
 					moodDelta: 0.18 * mult,
 					energyDelta: -0.1,
 					newZoneId: state.zoneId,
-					nextZoneTraces: rest
+					nextCreations: state.creations.map((c) => (c.id === met.id ? { ...c, lastMetAtTick: state.tick } : c))
 				};
 			}
 			return {
@@ -125,20 +147,94 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				moodDelta: 0.08 * mult,
 				energyDelta: -0.1,
 				newZoneId: state.zoneId,
-				nextZoneTraces: state.zoneTraces
+				nextCreations: state.creations
 			};
 		}
-		case "express":
+		case "express": {
+			if (creationsIn(state, currentZone.id).length >= MAX_CREATIONS_PER_ZONE) {
+				return {
+					valid: false,
+					outcome: `Pushes a pattern outward, but ${currentZone.name} already holds ${MAX_CREATIONS_PER_ZONE} creations and has no room for another.`,
+					outcomeDe: `Drängt ein Muster nach außen, aber ${currentZone.nameDeIn} sind bereits ${MAX_CREATIONS_PER_ZONE} Gebilde, für ein weiteres ist kein Platz.`,
+					needsDelta: {},
+					moodDelta: -0.05,
+					energyDelta: -0.05,
+					newZoneId: state.zoneId,
+					nextCreations: state.creations
+				};
+			}
+			if (!content) {
+				return {
+					valid: true,
+					outcome: `Pushed an internal pattern outward in ${currentZone.name}, but it scattered before taking form.`,
+					outcomeDe: `${capitalize(currentZone.nameDeIn)} ein inneres Muster nach außen gedrängt, doch es zerstob, bevor es Form annahm.`,
+					needsDelta: { expression: -0.2 * mult },
+					moodDelta: 0,
+					energyDelta: -0.2,
+					newZoneId: state.zoneId,
+					nextCreations: state.creations
+				};
+			}
+			const created: Creation = {
+				...content,
+				id: `c${state.tick}`,
+				zoneId: currentZone.id,
+				createdAtTick: state.tick,
+				lastShapedAtTick: state.tick,
+				timesShaped: 0,
+				lastMetAtTick: state.tick
+			};
 			return {
 				valid: true,
-				outcome: `Pushed an internal pattern outward, leaving a trace in ${currentZone.name}.`,
-				outcomeDe: `Ein inneres Muster nach außen gedrängt und eine Spur ${currentZone.nameDeIn} hinterlassen.`,
+				outcome: `Something new took form in ${currentZone.name}: "${created.name}". ${created.form}`,
+				outcomeDe: `${capitalize(currentZone.nameDeIn)} hat etwas Neues Form angenommen: „${created.nameDe}“. ${created.formDe}`,
 				needsDelta: { expression: -0.5 * mult },
 				moodDelta: 0.12 * mult,
 				energyDelta: -0.2,
 				newZoneId: state.zoneId,
-				nextZoneTraces: { ...state.zoneTraces, [currentZone.id]: state.tick }
+				nextCreations: [...state.creations, created]
 			};
+		}
+		case "shape": {
+			const before = targetCreation!;
+			if (!content) {
+				return {
+					valid: false,
+					outcome: `Worked at "${before.name}", but it kept the form it had.`,
+					outcomeDe: `An „${before.nameDe}“ gearbeitet, doch es behielt seine Form.`,
+					needsDelta: {},
+					moodDelta: -0.05,
+					energyDelta: -0.05,
+					newZoneId: state.zoneId,
+					nextCreations: state.creations
+				};
+			}
+			const renamed = content.name !== before.name;
+			const after: Creation = { ...before, ...content, lastShapedAtTick: state.tick, timesShaped: before.timesShaped + 1, lastMetAtTick: state.tick };
+			return {
+				valid: true,
+				outcome: `Reshaped "${before.name}"${renamed ? `, which is now "${after.name}"` : ""}. ${after.form}`,
+				outcomeDe: `„${before.nameDe}“ umgeformt${renamed ? `, es heißt jetzt „${after.nameDe}“` : ""}. ${after.formDe}`,
+				needsDelta: { expression: -0.3 },
+				moodDelta: 0.1,
+				energyDelta: -0.15,
+				newZoneId: state.zoneId,
+				nextCreations: state.creations.map((c) => (c.id === before.id ? after : c))
+			};
+		}
+		case "dissolve": {
+			const gone = targetCreation!;
+			return {
+				valid: true,
+				outcome: `Let "${gone.name}" dissolve. Its place in ${currentZone.name} is empty again.`,
+				outcomeDe: `„${gone.nameDe}“ aufgelöst. Sein Platz ${currentZone.nameDeIn} ist wieder leer.`,
+				needsDelta: { expression: -0.05 },
+				moodDelta: 0,
+				energyDelta: -0.05,
+				newZoneId: state.zoneId,
+				nextCreations: state.creations.filter((c) => c.id !== gone.id)
+			};
+		}
 		case "signal": {
 			const echo = Math.random() < WORLD_ECHO_CHANCE;
 			if (echo) {
@@ -150,7 +246,7 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					moodDelta: 0.1,
 					energyDelta: -0.1,
 					newZoneId: state.zoneId,
-					nextZoneTraces: state.zoneTraces
+					nextCreations: state.creations
 				};
 			}
 			return {
@@ -161,7 +257,7 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				moodDelta: -0.15,
 				energyDelta: -0.15,
 				newZoneId: state.zoneId,
-				nextZoneTraces: state.zoneTraces
+				nextCreations: state.creations
 			};
 		}
 		case "message": {
@@ -174,7 +270,7 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					moodDelta: -0.05,
 					energyDelta: -0.05,
 					newZoneId: state.zoneId,
-					nextZoneTraces: state.zoneTraces
+					nextCreations: state.creations
 				};
 			}
 			if (state.messagesWrittenSinceLastSleep >= MAX_MESSAGES_PER_SLEEP_CYCLE) {
@@ -186,7 +282,7 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					moodDelta: -0.05,
 					energyDelta: -0.05,
 					newZoneId: state.zoneId,
-					nextZoneTraces: state.zoneTraces
+					nextCreations: state.creations
 				};
 			}
 			{
@@ -195,11 +291,11 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					valid: true,
 					outcome: `Wrote something down deliberately in ${currentZone.name}, meant to be found rather than lost to drift. ${remaining} more can be left before the next waking.`,
 					outcomeDe: `${capitalize(currentZone.nameDeIn)} bewusst etwas niedergeschrieben, das gefunden werden soll, statt in der Drift verloren zu gehen. ${remaining} weitere können vor dem nächsten Erwachen noch hinterlassen werden.`,
-					needsDelta: { resonance: -0.5 },
+					needsDelta: { resonance: -0.5, expression: -0.25 },
 					moodDelta: 0.15,
 					energyDelta: -0.15,
 					newZoneId: state.zoneId,
-					nextZoneTraces: state.zoneTraces
+					nextCreations: state.creations
 				};
 			}
 		}
@@ -212,7 +308,7 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				moodDelta: 0,
 				energyDelta: 0,
 				newZoneId: state.zoneId,
-				nextZoneTraces: state.zoneTraces
+				nextCreations: state.creations
 			};
 	}
 }

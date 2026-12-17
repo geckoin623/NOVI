@@ -1,20 +1,26 @@
-import type { ActionId, LongTermMemory, MemoryEntry, NoviState, PersonalityNote } from "../types.js";
+import type { ActionId, LongTermMemory, MemoryEntry, NeedKey, NoviState, PersonalityNote } from "../types.js";
 import { MAX_PERSONALITY_NOTES } from "../world/definition.js";
 
 const MAX_SHORT_TERM = 200;
 const MAX_LONG_TERM = 24;
 const MIN_SAMPLES_FOR_INSIGHT = 3;
+// Needs creep up every tick anyway; a smaller average change than this isn't noticeable as an effect.
+const MIN_NOTICEABLE_NEED_CHANGE = 0.04;
 
-// How much boredom one additional repeat of the same action in the same zone adds (caps at 1 after 10 repeats).
-const BOREDOM_STEP = 0.1;
-// How much of a positive moodDelta boredom can cancel out, at boredom 1 (never fully zeroes the reward).
-export const BOREDOM_DAMPEN_MAX = 0.85;
+// How many recent actions boredom looks back on, so alternating between two habits can't reset it.
+const BOREDOM_WINDOW = 15;
+// Sum of squared shares of each action+zone in that window: five different things evenly vs. roughly one and a half.
+const VARIED_CONCENTRATION = 0.2;
+const MONOTONOUS_CONCENTRATION = 0.6;
+// How much of a positive moodDelta familiarity can cancel out (never fully zeroes the reward).
+const FAMILIARITY_DAMPEN_MAX = 0.85;
 
 export interface ZoneEffectInsight {
 	action: ActionId;
 	zoneId: string;
 	avgEnergyDelta: number;
 	avgMoodDelta: number;
+	avgNeedChange: Partial<Record<NeedKey, number>>; // only needs that noticeably moved; negative = eased
 	sampleSize: number;
 }
 
@@ -34,30 +40,37 @@ export function recentMemories(state: NoviState, count: number): MemoryEntry[] {
 	return state.shortTermMemory.slice(-count);
 }
 
-// Counts how many times, immediately before now, the same action was resolved in the same zone —
-// i.e. how many times in a row (including this one) N-0 has just done the same thing in the same place.
-function repetitionStreak(history: MemoryEntry[], action: ActionId, zoneId: string): number {
-	let streak = 1;
-	for (let i = history.length - 1; i >= 0; i--) {
-		const m = history[i];
-		if (m.action === action && m.zoneId === zoneId) streak++;
-		else break;
-	}
-	return streak;
+// The last things N-0 did, including the one just resolved.
+function recentPattern(history: MemoryEntry[], action: ActionId, zoneId: string): string[] {
+	const past = history.filter((m) => m.action !== "message-received").slice(-(BOREDOM_WINDOW - 1));
+	return [...past.map((m) => `${m.action}:${m.zoneId}`), `${action}:${zoneId}`];
 }
 
-// Boredom reflects habituation: the first time an action resolves somewhere it's fresh (0), and it
-// climbs with every immediate repeat, so routine stops paying off as well as it used to.
+// How monotonous the recent past was as a whole: 1 when it was all the same, still high when
+// alternating between just two things, 0 once it is spread over about five.
 export function computeBoredom(history: MemoryEntry[], action: ActionId, zoneId: string): number {
-	const repeats = repetitionStreak(history, action, zoneId) - 1;
-	return Math.min(1, repeats * BOREDOM_STEP);
+	const counts = new Map<string, number>();
+	for (const key of recentPattern(history, action, zoneId)) counts.set(key, (counts.get(key) ?? 0) + 1);
+
+	let concentration = 0;
+	for (const count of counts.values()) concentration += (count / BOREDOM_WINDOW) ** 2;
+	return Math.min(1, Math.max(0, (concentration - VARIED_CONCENTRATION) / (MONOTONOUS_CONCENTRATION - VARIED_CONCENTRATION)));
+}
+
+// How much of its reward an action keeps: full when it's fresh, less the more it filled the recent
+// past — so breaking out of a routine feels good right away, even while boredom is still high.
+export function noveltyFactor(history: MemoryEntry[], action: ActionId, zoneId: string): number {
+	const key = `${action}:${zoneId}`;
+	const repeats = recentPattern(history, action, zoneId).filter((k) => k === key).length - 1;
+	const familiarity = Math.min(1, repeats / (BOREDOM_WINDOW / 2));
+	return 1 - familiarity * FAMILIARITY_DAMPEN_MAX;
 }
 
 // Derives what N-0 has empirically noticed about how actions felt in each zone,
 // purely from its own remembered history — nothing here is handed to it by the world.
 export function learnedZoneEffects(state: NoviState, relevantActions: ActionId[]): ZoneEffectInsight[] {
 	const entries = state.shortTermMemory;
-	const stats = new Map<string, { energySum: number; moodSum: number; count: number }>();
+	const stats = new Map<string, { energySum: number; moodSum: number; needSums: Map<NeedKey, number>; count: number }>();
 
 	for (let i = 1; i < entries.length; i++) {
 		const prev = entries[i - 1];
@@ -65,9 +78,14 @@ export function learnedZoneEffects(state: NoviState, relevantActions: ActionId[]
 		if (!prev.feelings || !curr.feelings) continue;
 
 		const key = `${curr.action}:${curr.zoneId}`;
-		const bucket = stats.get(key) ?? { energySum: 0, moodSum: 0, count: 0 };
+		const bucket = stats.get(key) ?? { energySum: 0, moodSum: 0, needSums: new Map<NeedKey, number>(), count: 0 };
 		bucket.energySum += curr.feelings.energy - prev.feelings.energy;
 		bucket.moodSum += curr.moodDelta;
+		if (prev.needs && curr.needs) {
+			for (const need of Object.keys(curr.needs) as NeedKey[]) {
+				bucket.needSums.set(need, (bucket.needSums.get(need) ?? 0) + curr.needs[need] - prev.needs[need]);
+			}
+		}
 		bucket.count += 1;
 		stats.set(key, bucket);
 	}
@@ -77,11 +95,17 @@ export function learnedZoneEffects(state: NoviState, relevantActions: ActionId[]
 		if (bucket.count < MIN_SAMPLES_FOR_INSIGHT) continue;
 		const [action, zoneId] = key.split(":") as [ActionId, string];
 		if (!relevantActions.includes(action)) continue;
+		const avgNeedChange: Partial<Record<NeedKey, number>> = {};
+		for (const [need, sum] of bucket.needSums) {
+			const avg = sum / bucket.count;
+			if (Math.abs(avg) >= MIN_NOTICEABLE_NEED_CHANGE) avgNeedChange[need] = Math.round(avg * 100) / 100;
+		}
 		insights.push({
 			action,
 			zoneId,
 			avgEnergyDelta: Math.round((bucket.energySum / bucket.count) * 1000) / 1000,
 			avgMoodDelta: Math.round((bucket.moodSum / bucket.count) * 1000) / 1000,
+			avgNeedChange,
 			sampleSize: bucket.count
 		});
 	}

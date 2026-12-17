@@ -4,9 +4,9 @@ import { resolveAction } from "./world/engine.js";
 import { RECENT_MEMORY_WINDOW } from "./world/definition.js";
 import { isSleepDue, lastTickOfCycle, toNoviTime } from "./world/time.js";
 import { riseOverTime, applyNeedsDelta } from "./mind/needs.js";
-import { applyFeelingsDelta } from "./mind/feelings.js";
+import { applyFeelingsDelta, settleMood } from "./mind/feelings.js";
 import { updatePersonalityTraits } from "./mind/personality.js";
-import { addPersonalityNote, addShortTermMemory, computeBoredom, promoteToLongTerm, BOREDOM_DAMPEN_MAX } from "./mind/memory.js";
+import { addPersonalityNote, addShortTermMemory, computeBoredom, noveltyFactor, promoteToLongTerm } from "./mind/memory.js";
 import { decide } from "./mind/decide.js";
 import { sleep as dream } from "./mind/sleep.js";
 import { saveState } from "./persistence/store.js";
@@ -111,19 +111,19 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	state.pendingAcknowledgements = state.pendingAcknowledgements.filter((a) => state.tick - a.sinceTick < RECENT_MEMORY_WINDOW);
 
 	// World resolves the action (world controls what actually happens)
-	const resolved = resolveAction(state, decision.action, decision.target);
+	const resolved = resolveAction(state, decision.action, decision.target, decision.creation);
 
-	// Habituation: repeating the same action in the same zone pays off less each time, so N-0 feels
-	// routine wearing thin instead of settling into a loop that never stops rewarding it.
+	// Habituation: what filled the recent past pays off less, so N-0 feels routine wearing thin
+	// instead of settling into a loop that never stops rewarding it.
 	const boredom = computeBoredom(state.shortTermMemory, decision.action, resolved.newZoneId);
-	const effectiveMoodDelta = resolved.moodDelta > 0 ? resolved.moodDelta * (1 - boredom * BOREDOM_DAMPEN_MAX) : resolved.moodDelta;
+	const effectiveMoodDelta = resolved.moodDelta > 0 ? resolved.moodDelta * noveltyFactor(state.shortTermMemory, decision.action, resolved.newZoneId) : resolved.moodDelta;
 
 	// Apply consequences
 	state.needs = applyNeedsDelta(state.needs, resolved.needsDelta);
-	state.feelings = applyFeelingsDelta(state.feelings, effectiveMoodDelta, resolved.energyDelta);
+	state.feelings = applyFeelingsDelta(settleMood(state.feelings, state.needs), effectiveMoodDelta, resolved.energyDelta);
 	state.feelings = { ...state.feelings, boredom };
 	state.zoneId = resolved.newZoneId;
-	state.zoneTraces = resolved.nextZoneTraces;
+	state.creations = resolved.nextCreations;
 	state.personalityTraits = updatePersonalityTraits(state.personalityTraits, decision.action);
 
 	// Speak: the model's reason + the world's outcome become one memory entry

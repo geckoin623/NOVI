@@ -26,9 +26,11 @@ export function loadOrCreateState(): NoviState {
 	if (existsSync(STATE_PATH)) {
 		const raw = readFileSync(STATE_PATH, "utf-8");
 		const parsed = JSON.parse(raw) as NoviState;
-		if (!parsed.zoneTraces) {
-			parsed.zoneTraces = {};
+		if (!parsed.creations) {
+			parsed.creations = [];
 		}
+		// Nameless traces from before N-0 could make things that last.
+		delete (parsed as { zoneTraces?: unknown }).zoneTraces;
 		if (!parsed.messages) {
 			parsed.messages = [];
 		}
@@ -65,7 +67,7 @@ export function loadOrCreateState(): NoviState {
 		longTermMemory: [],
 		personality: [],
 		lastSleepAtTick: 0,
-		zoneTraces: {},
+		creations: [],
 		messages: [],
 		pendingAcknowledgements: [],
 		messagesWrittenSinceLastSleep: 0,

@@ -11,6 +11,9 @@ const ZONE_POSITIONS: Record<string, ZonePosition> = {
 
 const ZONE_ORDER = ["the-drift", "the-signal-field", "the-hollow"];
 
+// Creations sit on a ring inside their zone, around the spot where N-0 itself appears.
+const CREATION_RING_RADIUS = 9.5;
+
 function moodColor(mood: number): string {
 	const clamped = Math.max(-1, Math.min(1, mood));
 	if (clamped >= 0) {
@@ -31,12 +34,14 @@ export function WorldView({
 	zoneId,
 	mood,
 	energy,
-	zoneLabel
+	zoneLabel,
+	creations
 }: {
 	zoneId: string;
 	mood: number;
 	energy: number;
 	zoneLabel: (zoneId: string) => string;
+	creations: { id: string; zoneId: string; name: string }[];
 }) {
 	const pos = ZONE_POSITIONS[zoneId] ?? { x: 50, y: 50 };
 	const glow = moodColor(mood);
@@ -48,6 +53,7 @@ export function WorldView({
 				{ZONE_ORDER.map((id) => {
 					const p = ZONE_POSITIONS[id];
 					const active = id === zoneId;
+					const here = creations.filter((c) => c.zoneId === id);
 					return (
 						<g key={id}>
 							<circle
@@ -59,6 +65,20 @@ export function WorldView({
 							<text x={p.x} y={p.y + 23} textAnchor="middle" className="world-zone-label">
 								{zoneLabel(id)}
 							</text>
+							{here.map((c, i) => {
+								const angle = (i / here.length) * 2 * Math.PI - Math.PI / 2;
+								return (
+									<circle
+										key={c.id}
+										cx={p.x + Math.cos(angle) * CREATION_RING_RADIUS}
+										cy={p.y + Math.sin(angle) * CREATION_RING_RADIUS}
+										r={1.3}
+										className="world-creation"
+									>
+										<title>{c.name}</title>
+									</circle>
+								);
+							})}
 						</g>
 					);
 				})}

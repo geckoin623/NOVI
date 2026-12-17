@@ -36,6 +36,9 @@ export const ZONES: ZoneDefinition[] = [
 // How many "message" actions N-0 may resolve within a single sleep cycle (reset at each sleep).
 export const MAX_MESSAGES_PER_SLEEP_CYCLE = 3;
 
+// How many creations a single zone can hold. Once full, N-0 has to reshape or let go of one, or go elsewhere.
+export const MAX_CREATIONS_PER_ZONE = 4;
+
 // How many ticks back decide() can see at all — governs both recentMemories and how long a noticed
 // change (like a deleted message) stays visible, so nothing gets a special, longer memory than anything else.
 export const RECENT_MEMORY_WINDOW = 5;
@@ -79,10 +82,30 @@ export const ACTIONS: ActionDefinition[] = [
 		id: "express",
 		label: "express",
 		labelDe: "ausdrücken",
-		description: "Push an internal pattern outward, leaving a trace in the zone.",
-		descriptionDe: "Ein inneres Muster nach außen drängen und eine Spur in der Zone hinterlassen.",
+		description: "Push an internal pattern outward so it takes form as a new creation of your own, which stays in this zone.",
+		descriptionDe: "Ein inneres Muster nach außen drängen, sodass es als neues, eigenes Gebilde Form annimmt und in der Zone bleibt.",
 		requiresTarget: null,
 		bestZoneId: "the-hollow",
+		availableOnlyInZoneId: null
+	},
+	{
+		id: "shape",
+		label: "shape",
+		labelDe: "umformen",
+		description: "Work further on one of your creations here, changing what it is.",
+		descriptionDe: "An einem deiner Gebilde hier weiterarbeiten und verändern, was es ist.",
+		requiresTarget: "creation",
+		bestZoneId: null,
+		availableOnlyInZoneId: null
+	},
+	{
+		id: "dissolve",
+		label: "dissolve",
+		labelDe: "auflösen",
+		description: "Let go of one of your creations here. It is gone for good, and its place becomes free.",
+		descriptionDe: "Eines deiner Gebilde hier loslassen. Es ist endgültig fort, und sein Platz wird frei.",
+		requiresTarget: "creation",
+		bestZoneId: null,
 		availableOnlyInZoneId: null
 	},
 	{

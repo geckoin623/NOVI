@@ -38,6 +38,19 @@ export interface Message {
 	textDe: string;
 }
 
+export interface Creation {
+	id: string;
+	zoneId: string;
+	name: string;
+	nameDe: string;
+	form: string;
+	formDe: string;
+	createdAtTick: number;
+	lastShapedAtTick: number;
+	timesShaped: number;
+	lastMetAtTick: number;
+}
+
 export interface NoviState {
 	name: string;
 	tick: number;
@@ -50,6 +63,7 @@ export interface NoviState {
 	personality: PersonalityNote[];
 	lastSleepAtTick: number;
 	messages: Message[];
+	creations: Creation[];
 	isAsleep: boolean;
 	sleepUntilTick: number | null;
 }

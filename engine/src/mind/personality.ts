@@ -14,6 +14,8 @@ const ACTION_TRAITS: Partial<Record<ActionId, PersonalityTraitKey[]>> = {
 	observe: ["curiosity"],
 	rest: ["calm"],
 	express: ["expressiveness"],
+	shape: ["expressiveness"],
+	dissolve: ["calm"],
 	message: ["expressiveness", "sociability"],
 	signal: ["sociability"]
 };
