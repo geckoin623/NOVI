@@ -506,8 +506,19 @@ h2 {
 	opacity: 0.85;
 }
 
+.world-creation-hit {
+	fill: transparent;
+}
+
+.world-creation:hover {
+	opacity: 1;
+	fill: #ede9fe;
+}
+
+/* N-0's glow can cover the creations around it and must not catch the mouse meant for them. */
 .world-entity,
 .world-entity-glow {
+	pointer-events: none;
 	transition: cx 1.2s ease, cy 1.2s ease, fill 0.8s ease, r 0.8s ease;
 }
 

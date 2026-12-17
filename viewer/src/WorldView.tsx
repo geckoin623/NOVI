@@ -67,16 +67,14 @@ export function WorldView({
 							</text>
 							{here.map((c, i) => {
 								const angle = (i / here.length) * 2 * Math.PI - Math.PI / 2;
+								const cx = p.x + Math.cos(angle) * CREATION_RING_RADIUS;
+								const cy = p.y + Math.sin(angle) * CREATION_RING_RADIUS;
 								return (
-									<circle
-										key={c.id}
-										cx={p.x + Math.cos(angle) * CREATION_RING_RADIUS}
-										cy={p.y + Math.sin(angle) * CREATION_RING_RADIUS}
-										r={1.3}
-										className="world-creation"
-									>
+									<g key={c.id} className="world-creation">
 										<title>{c.name}</title>
-									</circle>
+										<circle cx={cx} cy={cy} r={3} className="world-creation-hit" />
+										<circle cx={cx} cy={cy} r={1.3} />
+									</g>
 								);
 							})}
 						</g>
