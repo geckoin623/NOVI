@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { deleteMessage, fetchCreationLog, fetchOlderFeed, fetchState, fetchTickInterval, setTickInterval, wakeUp } from "./api";
-import type { CreationLogEntry, LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey } from "./types";
+import { deleteMessage, fetchCreationLog, fetchOlderFeed, fetchState, fetchTickInterval, leaveSign, setTickInterval, wakeUp } from "./api";
+import type { CreationLogEntry, LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey, SignKind } from "./types";
 import { TICKS_PER_CYCLE, toNoviTime } from "./time";
 import { CreationsPanel } from "./CreationsPanel";
 import { boredomGauge, energyGauge, moodGauge, needGauge } from "./gauges";
@@ -36,6 +36,24 @@ const ZONE_NAMES: Record<Lang, Record<string, string>> = {
 	de: { "the-drift": "Die Drift", "the-signal-field": "Das Signalfeld", "the-hollow": "Die Höhle" }
 };
 
+// What each sign is to N-0 when it comes upon it, shown as a hint.
+const SIGNS: Record<Lang, Record<SignKind, { label: string; hint: string }>> = {
+	en: {
+		touch: { label: "Touch", hint: "Something has brushed against the trace and left it where it was." },
+		echo: { label: "Echo", hint: "Part of its own pattern comes back, slightly changed." },
+		light: { label: "Light", hint: "A small, warm light glows beside the trace." },
+		crack: { label: "Crack", hint: "A fine line runs straight across the trace." }
+	},
+	de: {
+		touch: { label: "Berührung", hint: "Etwas hat die Spur gestreift und liegen lassen." },
+		echo: { label: "Echo", hint: "Ein Teil ihres eigenen Musters kehrt zurück, leicht verändert." },
+		light: { label: "Licht", hint: "Neben der Spur glimmt ein kleines, warmes Licht." },
+		crack: { label: "Riss", hint: "Eine feine Linie läuft quer durch die Spur." }
+	}
+};
+
+const SIGN_KINDS: SignKind[] = ["touch", "echo", "light", "crack"];
+
 const TEXT: Record<Lang, Record<string, string>> = {
 	en: {
 		engineUnreachable: "Engine unreachable. Is `npm run dev` running in engine/?",
@@ -65,6 +83,9 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		messages: "Messages",
 		noMessages: "No messages yet.",
 		deleteMessage: "Delete",
+		signNotFound: "not found yet",
+		signFound: "found",
+		nextSign: "Next sign possible from cycle",
 		prevPage: "Newer",
 		nextPage: "Older",
 		pageOf: "Page",
@@ -99,6 +120,9 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		messages: "Botschaften",
 		noMessages: "Noch keine Botschaften.",
 		deleteMessage: "Löschen",
+		signNotFound: "noch nicht gefunden",
+		signFound: "gefunden",
+		nextSign: "Nächstes Zeichen möglich ab Zyklus",
 		prevPage: "Neuere",
 		nextPage: "Ältere",
 		pageOf: "Seite",
@@ -152,6 +176,7 @@ function App() {
 	const [hasMoreOlder, setHasMoreOlder] = useState(true);
 	const [loadingPage, setLoadingPage] = useState(false);
 	const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
+	const [signingMessageId, setSigningMessageId] = useState<string | null>(null);
 	const [actionFilter, setActionFilter] = useState<string>("");
 	const [wakingUp, setWakingUp] = useState(false);
 	const [openSection, setOpenSection] = useState<SectionId | null>(null);
@@ -358,6 +383,22 @@ function App() {
 		}
 	};
 
+	// One sign per cycle, as the engine enforces it.
+	const cycleNow = toNoviTime(state.tick).cycle;
+	const signUsedThisCycle = state.lastSignAtTick != null && toNoviTime(state.lastSignAtTick).cycle === cycleNow;
+
+	const handleLeaveSign = async (id: string, kind: SignKind) => {
+		setSigningMessageId(id);
+		try {
+			await leaveSign(id, kind);
+			setState(await fetchState());
+		} catch {
+			// engine unreachable or sign refused; the next poll shows what is true
+		} finally {
+			setSigningMessageId(null);
+		}
+	};
+
 	const sectionProps = (id: SectionId) => ({
 		open: openSection === id,
 		onToggle: () => {
@@ -420,6 +461,11 @@ function App() {
 					<CreationsPanel selected={selectedCreation} creations={state.creations} log={creationLog} lang={lang} zoneName={zoneName} timeLabel={noviTimeLabel} />
 				</SidebarSection>
 				<SidebarSection title={t.messages} count={state.messages.length} {...sectionProps("messages")}>
+					{signUsedThisCycle && state.messages.length > 0 && (
+						<p className="day-card-label">
+							{t.nextSign} {cycleNow + 1}
+						</p>
+					)}
 					<ul className="longterm">
 						{[...state.messages]
 							.sort((a, b) => b.tick - a.tick)
@@ -430,6 +476,21 @@ function App() {
 											<span className="feed-tick">{noviTimeLabel(m.tick)}</span>
 										</p>
 										<p>{lang === "de" ? m.textDe : m.text}</p>
+										{m.sign ? (
+											<p className="message-sign" title={SIGNS[lang][m.sign.kind].hint}>
+												{SIGNS[lang][m.sign.kind].label} · {m.sign.foundAtTick === null ? t.signNotFound : `${t.signFound}: ${noviTimeLabel(m.sign.foundAtTick)}`}
+											</p>
+										) : (
+											!signUsedThisCycle && (
+												<div className="sign-buttons">
+													{SIGN_KINDS.map((kind) => (
+														<button key={kind} title={SIGNS[lang][kind].hint} onClick={() => void handleLeaveSign(m.id, kind)} disabled={signingMessageId !== null}>
+															{SIGNS[lang][kind].label}
+														</button>
+													))}
+												</div>
+											)
+										)}
 									</div>
 									<button className="delete-message" onClick={() => void handleDeleteMessage(m.id)} disabled={deletingMessageId === m.id}>
 										{t.deleteMessage}

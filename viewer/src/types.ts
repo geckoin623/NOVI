@@ -31,11 +31,14 @@ export interface PersonalityNote {
 	createdAtTick: number;
 }
 
+export type SignKind = "touch" | "echo" | "light" | "crack";
+
 export interface Message {
 	id: string;
 	tick: number;
 	text: string;
 	textDe: string;
+	sign?: { kind: SignKind; leftAtTick: number; foundAtTick: number | null };
 }
 
 export interface Creation {
@@ -79,6 +82,7 @@ export interface NoviState {
 	personality: PersonalityNote[];
 	lastSleepAtTick: number;
 	messages: Message[];
+	lastSignAtTick: number | null;
 	creations: Creation[];
 	isAsleep: boolean;
 	sleepUntilTick: number | null;

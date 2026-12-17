@@ -1,5 +1,6 @@
 import type { ActionId, Creation, CreationContent, CreationEventType, Needs, NoviState } from "../types.js";
 import { ACTIONS, MAX_CREATIONS_PER_ZONE, MAX_MESSAGES_PER_SLEEP_CYCLE, getAction, getZone, otherZoneIds } from "./definition.js";
+import { SIGN_PERCEPTIONS, unfoundSign } from "./signs.js";
 
 export interface ResolvedAction {
 	valid: boolean;
@@ -11,6 +12,7 @@ export interface ResolvedAction {
 	newZoneId: string;
 	nextCreations: Creation[];
 	creationEvent?: { type: CreationEventType; creation: Creation }; // set when something happened to a creation
+	foundSignOnMessageId?: string; // set when N-0 came upon a sign left beside one of its messages
 }
 
 const ZONE_MATCH_MULTIPLIER = 1;
@@ -126,6 +128,21 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				nextCreations: state.creations
 			};
 		case "observe": {
+			const marked = currentZone.id === "the-signal-field" ? unfoundSign(state.messages) : undefined;
+			if (marked) {
+				const perception = SIGN_PERCEPTIONS[marked.sign!.kind];
+				return {
+					valid: true,
+					outcome: `Came upon a trace left earlier in ${currentZone.name}, the one saying: "${marked.text}" It is no longer as it was. ${perception.en} N-0 did not do this.`,
+					outcomeDe: `${capitalize(currentZone.nameDeIn)} auf eine früher hinterlassene Spur gestoßen: „${marked.textDe}“ Sie ist nicht mehr, wie sie war. ${perception.de} Das stammt nicht von N-0.`,
+					needsDelta: { drift: -0.45 * mult, resonance: -0.6 },
+					moodDelta: 0.25,
+					energyDelta: -0.1,
+					newZoneId: state.zoneId,
+					nextCreations: state.creations,
+					foundSignOnMessageId: marked.id
+				};
+			}
 			const met = creationsIn(state, currentZone.id)
 				.filter((c) => state.tick - c.lastMetAtTick >= REDISCOVERY_AFTER_TICKS)
 				.sort((a, b) => a.lastMetAtTick - b.lastMetAtTick)[0];

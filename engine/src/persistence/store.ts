@@ -40,6 +40,7 @@ export function loadOrCreateState(): NoviState {
 		if (typeof parsed.messagesWrittenSinceLastSleep !== "number") {
 			parsed.messagesWrittenSinceLastSleep = parsed.messages.filter((m) => m.tick > parsed.lastSleepAtTick).length;
 		}
+		parsed.lastSignAtTick ??= null;
 		if (typeof parsed.isAsleep !== "boolean") {
 			parsed.isAsleep = false;
 		}
@@ -72,6 +73,7 @@ export function loadOrCreateState(): NoviState {
 		messages: [],
 		pendingAcknowledgements: [],
 		messagesWrittenSinceLastSleep: 0,
+		lastSignAtTick: null,
 		isAsleep: false,
 		sleepUntilTick: null
 	};

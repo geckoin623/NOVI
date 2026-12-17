@@ -1,4 +1,4 @@
-import type { CreationLogEntry, MemoryEntry, NoviState } from "./types";
+import type { CreationLogEntry, MemoryEntry, NoviState, SignKind } from "./types";
 
 const ENGINE_URL = import.meta.env.VITE_ENGINE_URL ?? "http://localhost:4310";
 
@@ -59,6 +59,17 @@ export async function fetchCreationLog(): Promise<CreationLogEntry[]> {
 		throw new Error(`Engine responded with ${res.status}`);
 	}
 	return res.json() as Promise<CreationLogEntry[]>;
+}
+
+export async function leaveSign(id: string, kind: SignKind): Promise<void> {
+	const res = await fetch(`${ENGINE_URL}/messages/${encodeURIComponent(id)}/sign`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ kind })
+	});
+	if (!res.ok) {
+		throw new Error(`Engine responded with ${res.status}`);
+	}
 }
 
 export async function deleteMessage(id: string): Promise<void> {

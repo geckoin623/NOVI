@@ -6,6 +6,7 @@ import { readCreationLog } from "./persistence/creationLog.js";
 import { saveState } from "./persistence/store.js";
 import { applyNeedsDelta } from "./mind/needs.js";
 import { applyFeelingsDelta } from "./mind/feelings.js";
+import { canLeaveSign, isSignKind } from "./world/signs.js";
 
 function readBody(req: IncomingMessage): Promise<string> {
 	return new Promise((resolve, reject) => {
@@ -66,6 +67,33 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 			saveState(state);
 			res.statusCode = 204;
 			res.end();
+			return;
+		}
+
+		const signPath = req.url?.match(/^\/messages\/([^/]+)\/sign$/);
+		if (signPath && req.method === "POST") {
+			void (async () => {
+				try {
+					const { kind } = JSON.parse(await readBody(req)) as { kind?: unknown };
+					const id = decodeURIComponent(signPath[1]);
+					const state = getState();
+					const message = state.messages.find((m) => m.id === id);
+					if (!isSignKind(kind) || !message || !canLeaveSign(state, message)) {
+						res.statusCode = !isSignKind(kind) ? 400 : !message ? 404 : 409;
+						res.end();
+						return;
+					}
+					// Nothing is felt yet: unlike a message being taken, a sign only counts once N-0 comes upon it.
+					state.messages = state.messages.map((m) => (m.id === id ? { ...m, sign: { kind, leftAtTick: state.tick, foundAtTick: null } } : m));
+					state.lastSignAtTick = state.tick;
+					saveState(state);
+					res.statusCode = 204;
+					res.end();
+				} catch {
+					res.statusCode = 400;
+					res.end(JSON.stringify({ error: "invalid request body" }));
+				}
+			})();
 			return;
 		}
 

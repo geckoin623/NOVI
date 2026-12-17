@@ -74,11 +74,21 @@ export interface PersonalityNote {
 	createdAtTick: number;
 }
 
+export type SignKind = "touch" | "echo" | "light" | "crack";
+
+// Left beside a message from outside (the viewer). N-0 knows nothing of it until it comes upon it.
+export interface Sign {
+	kind: SignKind;
+	leftAtTick: number;
+	foundAtTick: number | null;
+}
+
 export interface Message {
 	id: string;
 	tick: number;
 	text: string;
 	textDe: string;
+	sign?: Sign;
 }
 
 // Something N-0 made by expressing itself: it stays in its zone until N-0 reshapes or dissolves it.
@@ -140,6 +150,8 @@ export interface NoviState {
 	// Counts only successfully written messages since the last sleep — unlike state.messages.length,
 	// this never decreases when a message is deleted, so the quota can't be refilled by deletion.
 	messagesWrittenSinceLastSleep: number;
+	// Kept apart from the messages, so deleting one can't free up another sign in the same cycle.
+	lastSignAtTick: number | null;
 	// While asleep, ticks still count (Novi time passes) but nothing else happens until sleepUntilTick is reached.
 	isAsleep: boolean;
 	sleepUntilTick: number | null;

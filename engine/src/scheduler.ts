@@ -121,7 +121,8 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	// Habituation: what filled the recent past pays off less, so N-0 feels routine wearing thin
 	// instead of settling into a loop that never stops rewarding it.
 	const boredom = computeBoredom(state.shortTermMemory, decision.action, resolved.newZoneId);
-	const effectiveMoodDelta = resolved.moodDelta > 0 ? resolved.moodDelta * noveltyFactor(state.shortTermMemory, decision.action, resolved.newZoneId) : resolved.moodDelta;
+	// A sign is never routine, however familiar the watching that led to it.
+	const effectiveMoodDelta = resolved.moodDelta > 0 && !resolved.foundSignOnMessageId ? resolved.moodDelta * noveltyFactor(state.shortTermMemory, decision.action, resolved.newZoneId) : resolved.moodDelta;
 
 	// Apply consequences
 	state.needs = applyNeedsDelta(state.needs, resolved.needsDelta);
@@ -166,6 +167,10 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 			reason: decision.reason,
 			reasonDe: decision.reasonDe
 		});
+	}
+
+	if (resolved.foundSignOnMessageId) {
+		state.messages = state.messages.map((m) => (m.id === resolved.foundSignOnMessageId && m.sign ? { ...m, sign: { ...m.sign, foundAtTick: state.tick } } : m));
 	}
 
 	if (decision.action === "message" && resolved.valid) {

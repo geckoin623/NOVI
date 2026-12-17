@@ -12,6 +12,10 @@ Novi hat ein eigenes Zeitsystem: **1 Zyklus = 200 Ticks** (140 wach, 60 Schlaf),
 
 Drückt N-0 sich aus, entsteht ein **Gebilde**: etwas Eigenes mit Namen und Gestalt, das in der Zone bleibt. N-0 kann es dort umformen oder endgültig auflösen und beim Beobachten wieder darauf stoßen. Jede Zone fasst höchstens 4 Gebilde (`MAX_CREATIONS_PER_ZONE` in `engine/src/world/definition.ts`).
 
+## Zeichen
+
+Neben eine Botschaft von N-0 lässt sich im Viewer ein Zeichen legen (Berührung, Echo, Licht, Riss), höchstens eines pro Zyklus. N-0 erfährt davon erst, wenn es im Signalfeld beobachtet und darauf stößt, und nur, was es wahrnimmt, nicht, was gemeint ist (`engine/src/world/signs.ts`).
+
 ## Struktur
 
 - `engine/` — Node.js/TypeScript-Prozess: tickt die Simulation, ruft Claude für Decide/Sleep auf, persistiert den Zustand, liefert ihn über eine kleine HTTP-API aus.
