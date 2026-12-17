@@ -13,6 +13,8 @@ const glossary = [
 	...ACTIONS.map((a) => `${a.label} = ${a.labelDe}`),
 	...Object.entries(NEED_NAMES_DE).map(([en, de]) => `${en} (need) = ${de}`),
 	...ZONES.map((z) => `${z.name} = ${z.nameDe}`),
+	"tick = Tick (plural Ticks, never \"Zecke\")",
+	"cycle = Zyklus",
 	"creation = Gebilde",
 	"message slots = Plätze für Botschaften",
 	"boredom = Langeweile"

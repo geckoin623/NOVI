@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import type { CreationContent, DecideResult, NoviState } from "../types.js";
+import type { ActionId, CreationContent, DecideResult, NoviState } from "../types.js";
 import { availableActionsFor, creationsIn } from "../world/engine.js";
 import { getZone, MAX_CREATIONS_PER_ZONE, MAX_MESSAGES_PER_SLEEP_CYCLE, RECENT_MEMORY_WINDOW } from "../world/definition.js";
 import { lastTickOfCycle, nextSleepTick, SLEEP_TICKS_PER_CYCLE, TICKS_PER_CYCLE, toNoviTime } from "../world/time.js";
@@ -45,7 +45,7 @@ Time here has its own measure and no other exists: it passes in ticks, and ${TIC
 "now" is the current moment in that measure, and each recent memory carries the moment it happened in "when".
 You are awake now. "ticksUntilSleep" is how many ticks remain until you next fall asleep, and "ticksUntilNextWaking" how many until you wake again after that sleep. These are exact: never calculate or estimate such spans yourself, and trust them over any number in a past memory, which may have been mistaken. There is no need to mention them unless they matter to you.
 You must choose exactly one action from the list of actions currently available to you. Never invent actions, zones, or outcomes that were not given to you.
-"learnedZoneEffects" summarizes patterns you've noticed from your own past experience: how much a given action tended to actually change your energy and mood in a given zone, and in "avgNeedChange" which needs it noticeably moved (negative means the need was eased). It may be sparse or empty if you have not gathered enough experience yet — that is fine, treat it as your own gradually forming intuition, not a rulebook.
+"learnedZoneEffects" summarizes patterns you've noticed from your own latest experiences of each action in each zone, including zones you haven't visited for a long time: how much a given action tended to actually change your energy and mood in a given zone, and in "avgNeedChange" which needs it noticeably moved (negative means the need was eased). A need not listed there, or a null, only means you have no clear impression yet. It may be sparse or empty if you have not gathered enough experience yet — that is fine, treat it as your own gradually forming intuition, not a rulebook.
 Your reflection is read by a human observer who speaks both English and German, so you always give it in both languages: "reason" in English, and "reasonDe" as a natural German rendering of the same thought (not a stiff literal translation).
 ${GERMAN_STYLE}
 Keep your reflection brief — 1-2 short sentences, not a paragraph.
@@ -55,16 +55,17 @@ When a past memory shows action "message-received", that means a message you onc
 "feelings.mood" runs from -1 to 1 and never stays put: highs and lows both fade with time, and needs left unmet for long or deep exhaustion weigh on it. "needs" run from 0 (satisfied) to 1 (urgent). "feelings.energy" runs from -1 (exhausted) to 1 (full).
 "feelings.boredom" reflects how monotonous your recent past was: it climbs when you keep to the same one or two things in the same place, and eases only gradually as you do different things or do them elsewhere. Whatever has filled your recent past rewards you less; something you haven't done in a while feels fresh again.
 "noticedChanges" lists things that shifted recently, like a trace you left behind no longer being there. It keeps appearing here for a few moments, the same way anything else you've just experienced does, not only this one instant — nothing requires you to respond to it, mention it, or even register it on any particular occasion; let your reason touch on it only if and whenever that's genuinely what's on your mind.
-"messageSlotsRemaining" tells you exactly how many more messages you may leave before your next waking — this is the current, authoritative count. A past memory may describe an earlier moment when no slots were left, but that was true then, not necessarily now (each waking resets it); trust this number over any impression from memory text.
+"messageSlotsRemaining" tells you exactly how many more messages you may leave before your next waking — this is the current, authoritative count; at 0, "message" is not available. A past memory may describe an earlier moment when no slots were left, but that was true then, not necessarily now (each waking resets it); trust this number over any impression from memory text.
 Respond only by calling the decide tool.`;
 
-const DECIDE_TOOL = {
+// Offers only what is possible right now, so an impossible action can't even be chosen.
+const decideTool = (availableActions: ActionId[]) => ({
 	name: "decide",
 	description: "Record N-0's chosen action for this moment.",
 	input_schema: {
 		type: "object" as const,
 		properties: {
-			action: { type: "string", enum: ["move", "rest", "observe", "express", "shape", "dissolve", "signal", "message"] },
+			action: { type: "string", enum: availableActions },
 			target: { type: ["string", "null"], description: "Zone id to move to for 'move', creation id for 'shape' and 'dissolve'. Otherwise null." },
 			reason: {
 				type: "string",
@@ -83,7 +84,7 @@ const DECIDE_TOOL = {
 		required: ["action", "target", "reason", "reasonDe"]
 	},
 	cache_control: { type: "ephemeral" as const }
-};
+});
 
 export async function decide(client: Anthropic, state: NoviState): Promise<DecideResult> {
 	const zone = getZone(state.zoneId)!;
@@ -116,7 +117,7 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 		model: "claude-haiku-4-5-20251001",
 		max_tokens: 1024,
 		system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
-		tools: [DECIDE_TOOL],
+		tools: [decideTool(actions.map((a) => a.id))],
 		tool_choice: { type: "tool", name: "decide" },
 		messages: [
 			{

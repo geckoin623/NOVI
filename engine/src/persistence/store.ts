@@ -64,6 +64,7 @@ export function loadOrCreateState(): NoviState {
 		feelings: initialFeelings(),
 		personalityTraits: initialPersonalityTraits(),
 		shortTermMemory: [],
+		experience: {},
 		longTermMemory: [],
 		personality: [],
 		lastSleepAtTick: 0,

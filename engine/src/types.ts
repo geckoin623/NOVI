@@ -50,6 +50,17 @@ export interface MemoryEntry {
 	feelings: Feelings;
 }
 
+// What one action actually did to N-0, once. null where a limit was hit, so the full effect couldn't show:
+// expressing with almost no need for it eases almost nothing, which says nothing about how well it works.
+export interface ExperienceSample {
+	energyDelta: number | null;
+	moodDelta: number;
+	needsDelta: Record<NeedKey, number | null>;
+}
+
+// Keyed by "action:zoneId", newest last.
+export type Experience = Record<string, ExperienceSample[]>;
+
 export interface LongTermMemory {
 	summary: string;
 	summaryDe: string;
@@ -119,6 +130,7 @@ export interface NoviState {
 	feelings: Feelings;
 	personalityTraits: PersonalityTraits;
 	shortTermMemory: MemoryEntry[];
+	experience: Experience;
 	longTermMemory: LongTermMemory[];
 	personality: PersonalityNote[];
 	lastSleepAtTick: number;

@@ -39,6 +39,7 @@ export function availableActionsFor(state: NoviState): { id: ActionId; label: st
 	return ACTIONS.filter((a) => {
 		if (a.availableOnlyInZoneId && a.availableOnlyInZoneId !== state.zoneId) return false;
 		if (a.requiresTarget === "creation" && here.length === 0) return false;
+		if (a.id === "message" && state.messagesWrittenSinceLastSleep >= MAX_MESSAGES_PER_SLEEP_CYCLE) return false;
 		if (a.id === "express" && here.length >= MAX_CREATIONS_PER_ZONE) return false;
 		return true;
 	}).map((a) => ({

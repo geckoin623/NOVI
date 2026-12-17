@@ -6,7 +6,7 @@ import { isSleepDue, lastTickOfCycle, toNoviTime } from "./world/time.js";
 import { riseOverTime, applyNeedsDelta } from "./mind/needs.js";
 import { applyFeelingsDelta, settleMood } from "./mind/feelings.js";
 import { updatePersonalityTraits } from "./mind/personality.js";
-import { addPersonalityNote, addShortTermMemory, computeBoredom, noveltyFactor, promoteToLongTerm } from "./mind/memory.js";
+import { addExperience, addPersonalityNote, addShortTermMemory, computeBoredom, noveltyFactor, promoteToLongTerm } from "./mind/memory.js";
 import { decide } from "./mind/decide.js";
 import { sleep as dream } from "./mind/sleep.js";
 import { saveState } from "./persistence/store.js";
@@ -89,7 +89,7 @@ function wake(state: NoviState): void {
 }
 
 async function runTick(state: NoviState, client: Anthropic): Promise<void> {
-	const before = { tick: state.tick, needs: state.needs };
+	const before = { tick: state.tick, needs: state.needs, feelings: state.feelings };
 	state.tick += 1;
 
 	// Feel: needs drift upward with time passing (Sense is implicit in the payload decide() builds).
@@ -124,6 +124,10 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	state.feelings = applyFeelingsDelta(settleMood(state.feelings, state.needs), effectiveMoodDelta, resolved.energyDelta);
 	state.feelings = { ...state.feelings, boredom };
 	state.zoneId = resolved.newZoneId;
+	// A failed attempt teaches nothing about what the action itself does.
+	if (resolved.valid) {
+		state.experience = addExperience(state.experience, decision.action, state.zoneId, before, state, effectiveMoodDelta);
+	}
 	state.creations = resolved.nextCreations;
 	state.personalityTraits = updatePersonalityTraits(state.personalityTraits, decision.action);
 
