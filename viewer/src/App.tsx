@@ -459,7 +459,7 @@ function App() {
 					{latestEntry && (
 						<button key={latestEntry.tick} className="latest" onClick={handleOpenLatest}>
 							<span className="latest-meta">
-								{noviTimeLabel(latestEntry.tick)} · <span className="feed-action">{actionLabel(latestEntry.action)}</span>
+								<span className="feed-action">{actionLabel(latestEntry.action)}</span>
 							</span>
 							<span className="latest-text">"{lang === "de" ? latestEntry.reasonDe : latestEntry.reason}"</span>
 						</button>
