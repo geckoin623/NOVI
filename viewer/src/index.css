@@ -489,6 +489,13 @@ h2 {
 	padding-left: 12px;
 }
 
+.feed .feed-highlight {
+	border-left-color: var(--accent);
+	background: rgba(125, 211, 252, 0.08);
+	padding: 8px 10px 10px 12px;
+	border-radius: 0 8px 8px 0;
+}
+
 .feed-tick {
 	font-family: var(--mono);
 	font-size: 12px;
@@ -673,6 +680,22 @@ h2 {
 	font-size: 11px;
 	font-style: normal;
 	color: var(--accent);
+}
+
+.message-sign button {
+	padding: 0;
+	font: inherit;
+	text-align: left;
+	color: inherit;
+	background: transparent;
+	border: 0;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.message-sign button:hover {
+	color: var(--text-h);
 }
 
 .sign-buttons {

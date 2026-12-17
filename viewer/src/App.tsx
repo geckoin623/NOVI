@@ -85,6 +85,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		deleteMessage: "Delete",
 		signNotFound: "not found yet",
 		signFound: "found",
+		showReaction: "Show N-0's reaction in the feed",
 		nextSign: "Next sign possible from cycle",
 		prevPage: "Newer",
 		nextPage: "Older",
@@ -122,6 +123,7 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		deleteMessage: "Löschen",
 		signNotFound: "noch nicht gefunden",
 		signFound: "gefunden",
+		showReaction: "N-0s Reaktion im Feed zeigen",
 		nextSign: "Nächstes Zeichen möglich ab Zyklus",
 		prevPage: "Neuere",
 		nextPage: "Ältere",
@@ -182,6 +184,9 @@ function App() {
 	const [openSection, setOpenSection] = useState<SectionId | null>(null);
 	// A fresh object per click, so clicking the same creation again brings it back into view.
 	const [selectedCreation, setSelectedCreation] = useState<{ id: string } | null>(null);
+	// The moment N-0 found a sign, and its next one: the first thought that can know of it.
+	const [reaction, setReaction] = useState<{ foundAt: number; target: number } | null>(null);
+	const reactionRef = useRef<HTMLLIElement>(null);
 	const [longTermIndex, setLongTermIndex] = useState(0);
 	const [creationLog, setCreationLog] = useState<CreationLogEntry[]>([]);
 
@@ -257,6 +262,10 @@ function App() {
 			clearInterval(id);
 		};
 	}, [lang]);
+
+	useEffect(() => {
+		if (reaction) reactionRef.current?.scrollIntoView({ block: "center" });
+	}, [reaction]);
 
 	// Life stories can only grow when a tick has passed.
 	useEffect(() => {
@@ -353,6 +362,7 @@ function App() {
 	const handleOlderGroup = () => setLongTermIndex((i) => Math.min(longTermGroups.length - 1, i + 1));
 
 	const handleFilterChange = (action: string) => {
+		setReaction(null);
 		setActionFilter(action);
 		setArchivedPages([]);
 		setPageIndex(0);
@@ -369,6 +379,29 @@ function App() {
 		setSelectedCreation(null);
 		handleFilterChange("");
 		setOpenSection("feed");
+	};
+
+	const handleShowReaction = async (foundAt: number) => {
+		const live = [...state.shortTermMemory].slice(-FEED_PAGE_SIZE).reverse();
+		const oldestLive = live[live.length - 1]?.tick;
+		if (oldestLive == null) return;
+		try {
+			// Everything from the live page down to the moment itself, so paging on from there stays gapless.
+			const older = foundAt < oldestLive ? await fetchOlderFeed(oldestLive, oldestLive - foundAt + FEED_PAGE_SIZE) : null;
+			const archived = older ? [...older.entries].reverse() : [];
+			const target = [...live, ...archived].findLast((e) => e.tick > foundAt)?.tick ?? foundAt;
+			const pages: MemoryEntry[][] = [];
+			for (let i = 0; i < archived.length; i += FEED_PAGE_SIZE) pages.push(archived.slice(i, i + FEED_PAGE_SIZE));
+			handleFilterChange("");
+			setArchivedPages(pages);
+			setHasMoreOlder(older?.hasMore ?? true);
+			setPageIndex(pages.findIndex((page) => page.some((e) => e.tick === target)) + 1);
+			setSelectedCreation(null);
+			setOpenSection("feed");
+			setReaction({ foundAt, target });
+		} catch {
+			// engine unreachable; the link stays, user can retry
+		}
 	};
 
 	const handleDeleteMessage = async (id: string) => {
@@ -403,6 +436,7 @@ function App() {
 		open: openSection === id,
 		onToggle: () => {
 			setSelectedCreation(null);
+			setReaction(null);
 			setOpenSection((current) => (current === id ? null : id));
 		}
 	});
@@ -478,7 +512,14 @@ function App() {
 										<p>{lang === "de" ? m.textDe : m.text}</p>
 										{m.sign ? (
 											<p className="message-sign" title={SIGNS[lang][m.sign.kind].hint}>
-												{SIGNS[lang][m.sign.kind].label} · {m.sign.foundAtTick === null ? t.signNotFound : `${t.signFound}: ${noviTimeLabel(m.sign.foundAtTick)}`}
+												{SIGNS[lang][m.sign.kind].label} ·{" "}
+												{m.sign.foundAtTick === null ? (
+													t.signNotFound
+												) : (
+													<button title={t.showReaction} onClick={() => void handleShowReaction(m.sign!.foundAtTick!)}>
+														{t.signFound}: {noviTimeLabel(m.sign.foundAtTick)} →
+													</button>
+												)}
 											</p>
 										) : (
 											!signUsedThisCycle && (
@@ -511,7 +552,11 @@ function App() {
 					</select>
 					<ul className="feed">
 						{currentFeedPage.map((entry) => (
-							<li key={entry.tick}>
+							<li
+								key={entry.tick}
+								ref={entry.tick === reaction?.target ? reactionRef : undefined}
+								className={entry.tick === reaction?.target || entry.tick === reaction?.foundAt ? "feed-highlight" : undefined}
+							>
 								<span className="feed-tick">{noviTimeLabel(entry.tick)}</span>{" "}
 								<span className="feed-zone">{zoneName(entry.zoneId)}</span>{" "}
 								<span className="feed-action">
