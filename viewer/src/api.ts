@@ -40,18 +40,30 @@ export async function wakeUp(): Promise<void> {
 	}
 }
 
-export async function fetchOlderFeed(
-	beforeTick: number,
-	limit = 30,
-	action?: string | null
-): Promise<{ entries: MemoryEntry[]; hasMore: boolean }> {
-	const params = new URLSearchParams({ before: String(beforeTick), limit: String(limit) });
+// Newest first. With `before`, only entries older than that tick count, so pages stay put while new ones arrive.
+export async function fetchFeed({
+	before,
+	offset = 0,
+	limit,
+	action,
+	zoneId
+}: {
+	before?: number | null;
+	offset?: number;
+	limit: number;
+	action?: string;
+	zoneId?: string;
+}): Promise<{ entries: MemoryEntry[]; total: number }> {
+	const params = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+	if (before != null) params.set("before", String(before));
 	if (action) params.set("action", action);
+	if (zoneId) params.set("zone", zoneId);
 	const res = await fetch(`${ENGINE_URL}/feed?${params.toString()}`);
 	if (!res.ok) {
 		throw new Error(`Engine responded with ${res.status}`);
 	}
-	return res.json() as Promise<{ entries: MemoryEntry[]; hasMore: boolean }>;
+	const data = (await res.json()) as { entries: MemoryEntry[]; total: number };
+	return { entries: data.entries.reverse(), total: data.total };
 }
 
 export async function fetchCreationLog(): Promise<CreationLogEntry[]> {

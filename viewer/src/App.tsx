@@ -1,16 +1,31 @@
 import { useEffect, useRef, useState } from "react";
-import { deleteMessage, fetchCreationLog, fetchOlderFeed, fetchState, fetchTickInterval, leaveSign, setTickInterval, wakeUp } from "./api";
+import { deleteMessage, fetchCreationLog, fetchFeed, fetchState, fetchTickInterval, leaveSign, setTickInterval, wakeUp } from "./api";
 import type { CreationLogEntry, LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey, SignKind } from "./types";
 import { TICKS_PER_CYCLE, toNoviTime } from "./time";
 import { CreationsPanel } from "./CreationsPanel";
 import { boredomGauge, energyGauge, moodGauge, needGauge } from "./gauges";
 import { InfoBar } from "./InfoBar";
+import { MiniGauges } from "./MiniGauges";
+import { Pager } from "./Pager";
 import { SidebarSection } from "./SidebarSection";
 import { WorldView } from "./WorldView";
+
+// Mirrors engine/src/world/definition.ts
+const MAX_MESSAGES_PER_SLEEP_CYCLE = 3;
 
 const POLL_INTERVAL_MS = 5000;
 const LANG_STORAGE_KEY = "novi-lang";
 const FEED_PAGE_SIZE = 15;
+
+// Page 1 is live. Further pages count from a fixed moment (before), so new entries don't shift them while reading.
+interface FeedQuery {
+	action: string;
+	zoneId: string;
+	page: number;
+	before: number | null;
+}
+
+const ALL_FEED: FeedQuery = { action: "", zoneId: "", page: 1, before: null };
 
 type Lang = "de" | "en";
 
@@ -30,6 +45,9 @@ const ACTION_LABELS: Record<Lang, Record<string, string>> = {
 	en: { move: "move", rest: "rest", observe: "observe", express: "express", shape: "reshape", dissolve: "dissolve", signal: "signal", message: "message", "message-received": "message received" },
 	de: { move: "wandern", rest: "ruhen", observe: "beobachten", express: "ausdrücken", shape: "umformen", dissolve: "auflösen", signal: "rufen", message: "Botschaft hinterlassen", "message-received": "Botschaft abgeholt" }
 };
+
+// What N-0 itself can do. Older feed entries may also hold "message-received", which no longer occurs.
+const FILTER_ACTIONS = Object.keys(ACTION_LABELS.en).filter((action) => action !== "message-received");
 
 const ZONE_NAMES: Record<Lang, Record<string, string>> = {
 	en: { "the-drift": "The Drift", "the-signal-field": "The Signal Field", "the-hollow": "The Hollow" },
@@ -76,8 +94,6 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		tick: "Tick",
 		ticks: "ticks",
 		noLongTerm: "Nothing consolidated yet.",
-		newerGroup: "Newer",
-		olderGroup: "Older",
 		personality: "Personality",
 		noPersonality: "No discernible patterns yet.",
 		messages: "Messages",
@@ -86,12 +102,18 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		signNotFound: "not found yet",
 		signFound: "found",
 		showReaction: "Show N-0's reaction in the feed",
-		nextSign: "Next sign possible from cycle",
+		nextSign: "Your next sign: from cycle",
+		messagesLeft: "N-0's messages left:",
+		messagesLeftAsleep: "N-0's messages after waking:",
+		of: "of",
 		prevPage: "Newer",
 		nextPage: "Older",
 		pageOf: "Page",
-		loadingPage: "Loading…",
-		allActions: "All actions"
+		filterAction: "Action",
+		filterZone: "Place",
+		allActions: "All",
+		allZones: "All",
+		noMatches: "Nothing like this."
 	},
 	de: {
 		engineUnreachable: "Engine nicht erreichbar. Läuft `npm run dev` in engine/?",
@@ -114,8 +136,6 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		tick: "Tick",
 		ticks: "Ticks",
 		noLongTerm: "Noch nichts verfestigt.",
-		newerGroup: "Neuere",
-		olderGroup: "Ältere",
 		personality: "Persönlichkeit",
 		noPersonality: "Noch keine erkennbaren Muster.",
 		messages: "Botschaften",
@@ -124,12 +144,18 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		signNotFound: "noch nicht gefunden",
 		signFound: "gefunden",
 		showReaction: "N-0s Reaktion im Feed zeigen",
-		nextSign: "Nächstes Zeichen möglich ab Zyklus",
+		nextSign: "Dein nächstes Zeichen: ab Zyklus",
+		messagesLeft: "N-0s Botschaften übrig:",
+		messagesLeftAsleep: "N-0s Botschaften ab Erwachen:",
+		of: "von",
 		prevPage: "Neuere",
 		nextPage: "Ältere",
 		pageOf: "Seite",
-		loadingPage: "Lädt…",
-		allActions: "Alle Aktionen"
+		filterAction: "Aktion",
+		filterZone: "Ort",
+		allActions: "Alle",
+		allZones: "Alle",
+		noMatches: "Nichts Passendes."
 	}
 };
 
@@ -173,13 +199,11 @@ function App() {
 	const [error, setError] = useState<string | null>(null);
 	const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(LANG_STORAGE_KEY) as Lang) ?? "de");
 	const [tickSeconds, setTickSeconds] = useState<number | null>(null);
-	const [archivedPages, setArchivedPages] = useState<MemoryEntry[][]>([]);
-	const [pageIndex, setPageIndex] = useState(0);
-	const [hasMoreOlder, setHasMoreOlder] = useState(true);
-	const [loadingPage, setLoadingPage] = useState(false);
+	const [feedQuery, setFeedQuery] = useState<FeedQuery>(ALL_FEED);
+	const [feed, setFeed] = useState<{ query: FeedQuery; entries: MemoryEntry[]; total: number } | null>(null);
+	const feedTopRef = useRef<HTMLDivElement>(null);
 	const [deletingMessageId, setDeletingMessageId] = useState<string | null>(null);
 	const [signingMessageId, setSigningMessageId] = useState<string | null>(null);
-	const [actionFilter, setActionFilter] = useState<string>("");
 	const [wakingUp, setWakingUp] = useState(false);
 	const [openSection, setOpenSection] = useState<SectionId | null>(null);
 	// A fresh object per click, so clicking the same creation again brings it back into view.
@@ -267,6 +291,20 @@ function App() {
 		if (reaction) reactionRef.current?.scrollIntoView({ block: "center" });
 	}, [reaction]);
 
+	const latestTick = state?.shortTermMemory.at(-1)?.tick;
+	useEffect(() => {
+		if (latestTick === undefined) return;
+		let cancelled = false;
+		fetchFeed({ ...feedQuery, offset: (feedQuery.page - 1) * FEED_PAGE_SIZE, limit: FEED_PAGE_SIZE })
+			.then((result) => {
+				if (!cancelled) setFeed({ query: feedQuery, ...result });
+			})
+			.catch(() => {});
+		return () => {
+			cancelled = true;
+		};
+	}, [feedQuery, latestTick]);
+
 	// Life stories can only grow when a tick has passed.
 	useEffect(() => {
 		if (currentTick === undefined) return;
@@ -314,9 +352,8 @@ function App() {
 	const clampedGroupIndex = Math.min(longTermIndex, Math.max(0, longTermGroups.length - 1));
 	const currentLongTermGroup = longTermGroups[clampedGroupIndex];
 
-	const filteredLive = actionFilter ? state.shortTermMemory.filter((e) => e.action === actionFilter) : state.shortTermMemory;
-	const livePage = [...filteredLive].slice(-FEED_PAGE_SIZE).reverse();
-	const currentFeedPage = pageIndex === 0 ? livePage : (archivedPages[pageIndex - 1] ?? []);
+	const isFiltered = feedQuery.action !== "" || feedQuery.zoneId !== "";
+	const feedPageCount = Math.ceil((feed?.total ?? 0) / FEED_PAGE_SIZE);
 	const zoneName = (zoneId: string) => ZONE_NAMES[lang][zoneId] ?? zoneId;
 	const actionLabel = (action: string) => ACTION_LABELS[lang][action] ?? action;
 
@@ -326,47 +363,16 @@ function App() {
 	};
 	const sleepRemainingTicks = Math.max(0, (state.sleepUntilTick ?? state.tick) - state.tick);
 
-	const isOnLastFetchedPage = pageIndex === 0 ? archivedPages.length === 0 : pageIndex - 1 === archivedPages.length - 1;
-	const canGoOlder = currentFeedPage.length > 0 && !(isOnLastFetchedPage && !hasMoreOlder);
+	const pagerLabels = { newer: t.prevPage, older: t.nextPage, page: t.pageOf };
 
-	const handlePrevPage = () => {
-		setPageIndex((i) => Math.max(0, i - 1));
+	const handleFeedPage = (page: number) => {
+		setFeedQuery((q) => ({ ...q, page, before: page === 1 ? null : (q.before ?? (latestTick ?? state.tick) + 1) }));
+		feedTopRef.current?.scrollIntoView({ block: "start" });
 	};
 
-	const handleNextPage = async () => {
-		const nextIndex = pageIndex + 1;
-		if (nextIndex - 1 < archivedPages.length) {
-			setPageIndex(nextIndex);
-			return;
-		}
-		const oldestShown = currentFeedPage[currentFeedPage.length - 1]?.tick;
-		if (oldestShown == null || loadingPage) return;
-		setLoadingPage(true);
-		try {
-			const { entries, hasMore } = await fetchOlderFeed(oldestShown, FEED_PAGE_SIZE, actionFilter || null);
-			if (entries.length === 0) {
-				setHasMoreOlder(false);
-			} else {
-				setArchivedPages((prev) => [...prev, entries.slice().reverse()]);
-				setHasMoreOlder(hasMore);
-				setPageIndex(nextIndex);
-			}
-		} catch {
-			// engine unreachable; leave the button so the user can retry
-		} finally {
-			setLoadingPage(false);
-		}
-	};
-
-	const handleNewerGroup = () => setLongTermIndex((i) => Math.max(0, i - 1));
-	const handleOlderGroup = () => setLongTermIndex((i) => Math.min(longTermGroups.length - 1, i + 1));
-
-	const handleFilterChange = (action: string) => {
+	const handleFilterChange = (action: string, zoneId: string) => {
 		setReaction(null);
-		setActionFilter(action);
-		setArchivedPages([]);
-		setPageIndex(0);
-		setHasMoreOlder(true);
+		setFeedQuery({ ...ALL_FEED, action, zoneId });
 	};
 
 	const latestEntry = state.shortTermMemory[state.shortTermMemory.length - 1];
@@ -377,25 +383,21 @@ function App() {
 
 	const handleOpenLatest = () => {
 		setSelectedCreation(null);
-		handleFilterChange("");
+		handleFilterChange("", "");
 		setOpenSection("feed");
 	};
 
 	const handleShowReaction = async (foundAt: number) => {
-		const live = [...state.shortTermMemory].slice(-FEED_PAGE_SIZE).reverse();
-		const oldestLive = live[live.length - 1]?.tick;
-		if (oldestLive == null) return;
 		try {
-			// Everything from the live page down to the moment itself, so paging on from there stays gapless.
-			const older = foundAt < oldestLive ? await fetchOlderFeed(oldestLive, oldestLive - foundAt + FEED_PAGE_SIZE) : null;
-			const archived = older ? [...older.entries].reverse() : [];
-			const target = [...live, ...archived].findLast((e) => e.tick > foundAt)?.tick ?? foundAt;
-			const pages: MemoryEntry[][] = [];
-			for (let i = 0; i < archived.length; i += FEED_PAGE_SIZE) pages.push(archived.slice(i, i + FEED_PAGE_SIZE));
-			handleFilterChange("");
-			setArchivedPages(pages);
-			setHasMoreOlder(older?.hasMore ?? true);
-			setPageIndex(pages.findIndex((page) => page.some((e) => e.tick === target)) + 1);
+			// Reaches back past the moment itself, to see which page holds the first thought after it.
+			const before = (latestTick ?? state.tick) + 1;
+			const { entries, total } = await fetchFeed({ before, limit: before - foundAt + FEED_PAGE_SIZE });
+			const target = entries.findLast((e) => e.tick > foundAt)?.tick ?? foundAt;
+			const pageIndex = Math.max(0, Math.floor(entries.findIndex((e) => e.tick === target) / FEED_PAGE_SIZE));
+			const query: FeedQuery = { ...ALL_FEED, page: pageIndex + 1, before: pageIndex === 0 ? null : before };
+			setFeedQuery(query);
+			// Shown right away, so there is something to scroll to.
+			setFeed({ query, entries: entries.slice(pageIndex * FEED_PAGE_SIZE, (pageIndex + 1) * FEED_PAGE_SIZE), total });
 			setSelectedCreation(null);
 			setOpenSection("feed");
 			setReaction({ foundAt, target });
@@ -416,7 +418,16 @@ function App() {
 		}
 	};
 
+	// Older feed entries may predate boredom.
+	const feelingGauges = ({ mood, energy, boredom }: MemoryEntry["feelings"]) => [
+		moodGauge(t.mood, mood),
+		energyGauge(t.energy, energy),
+		boredomGauge(t.boredom, boredom ?? 0)
+	];
+	const needGauges = (needs: MemoryEntry["needs"]) => Object.entries(needs).map(([key, value]) => needGauge(key, NEED_LABELS[lang][key] ?? key, value));
+
 	// One sign per cycle, as the engine enforces it.
+	const messagesLeft = Math.max(0, MAX_MESSAGES_PER_SLEEP_CYCLE - state.messagesWrittenSinceLastSleep);
 	const cycleNow = toNoviTime(state.tick).cycle;
 	const signUsedThisCycle = state.lastSignAtTick != null && toNoviTime(state.lastSignAtTick).cycle === cycleNow;
 
@@ -461,13 +472,9 @@ function App() {
 					timeLabel={`${noviTimeLabel(state.tick)}/${TICKS_PER_CYCLE}`}
 					cycleProgress={toNoviTime(state.tick).tick / TICKS_PER_CYCLE}
 					feelingsTitle={t.feelings}
-					feelings={[
-						moodGauge(t.mood, state.feelings.mood),
-						energyGauge(t.energy, state.feelings.energy),
-						boredomGauge(t.boredom, state.feelings.boredom)
-					]}
+					feelings={feelingGauges(state.feelings)}
 					needsTitle={t.needs}
-					needs={Object.entries(state.needs).map(([key, value]) => needGauge(key, NEED_LABELS[lang][key] ?? key, value))}
+					needs={needGauges(state.needs)}
 				/>
 				<WorldView
 					zoneId={state.zoneId}
@@ -495,20 +502,36 @@ function App() {
 					<CreationsPanel selected={selectedCreation} creations={state.creations} log={creationLog} lang={lang} zoneName={zoneName} timeLabel={noviTimeLabel} />
 				</SidebarSection>
 				<SidebarSection title={t.messages} count={state.messages.length} {...sectionProps("messages")}>
-					{signUsedThisCycle && state.messages.length > 0 && (
-						<p className="day-card-label">
-							{t.nextSign} {cycleNow + 1}
-						</p>
-					)}
+					<div className="day-card-label">
+						<div>
+							{state.isAsleep ? t.messagesLeftAsleep : t.messagesLeft} {messagesLeft} {t.of} {MAX_MESSAGES_PER_SLEEP_CYCLE}
+						</div>
+						{signUsedThisCycle && state.messages.length > 0 && (
+							<div>
+								{t.nextSign} {cycleNow + 1}
+							</div>
+						)}
+					</div>
 					<ul className="longterm">
 						{[...state.messages]
 							.sort((a, b) => b.tick - a.tick)
 							.map((m) => (
 								<li key={m.id} className="message-entry">
+									<div className="entry-head">
+										<span className="feed-tick">{noviTimeLabel(m.tick)}</span>
+										<button
+											className="delete-message"
+											onClick={() => void handleDeleteMessage(m.id)}
+											disabled={deletingMessageId === m.id}
+											aria-label={t.deleteMessage}
+											title={t.deleteMessage}
+										>
+											<svg viewBox="0 0 24 24" aria-hidden="true">
+												<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+											</svg>
+										</button>
+									</div>
 									<div>
-										<p className="feed-stats">
-											<span className="feed-tick">{noviTimeLabel(m.tick)}</span>
-										</p>
 										<p>{lang === "de" ? m.textDe : m.text}</p>
 										{m.sign ? (
 											<p className="message-sign" title={SIGNS[lang][m.sign.kind].hint}>
@@ -533,62 +556,60 @@ function App() {
 											)
 										)}
 									</div>
-									<button className="delete-message" onClick={() => void handleDeleteMessage(m.id)} disabled={deletingMessageId === m.id}>
-										{t.deleteMessage}
-									</button>
 								</li>
 							))}
 						{state.messages.length === 0 && <li className="status-message">{t.noMessages}</li>}
 					</ul>
 				</SidebarSection>
 				<SidebarSection title={t.feed} {...sectionProps("feed")}>
-					<select className="feed-filter" value={actionFilter} onChange={(e) => handleFilterChange(e.target.value)}>
-						<option value="">{t.allActions}</option>
-						{Object.keys(ACTION_LABELS[lang]).map((action) => (
-							<option key={action} value={action}>
-								{actionLabel(action)}
-							</option>
-						))}
-					</select>
-					<ul className="feed">
-						{currentFeedPage.map((entry) => (
+					<div className="feed-filters" ref={feedTopRef}>
+						<label className={feedQuery.action ? "feed-filter feed-filter-active" : "feed-filter"}>
+							<span>{t.filterAction}</span>
+							<select value={feedQuery.action} onChange={(e) => handleFilterChange(e.target.value, feedQuery.zoneId)}>
+								<option value="">{t.allActions}</option>
+								{FILTER_ACTIONS.map((action) => (
+									<option key={action} value={action}>
+										{actionLabel(action)}
+									</option>
+								))}
+							</select>
+						</label>
+						<label className={feedQuery.zoneId ? "feed-filter feed-filter-active" : "feed-filter"}>
+							<span>{t.filterZone}</span>
+							<select value={feedQuery.zoneId} onChange={(e) => handleFilterChange(feedQuery.action, e.target.value)}>
+								<option value="">{t.allZones}</option>
+								{Object.keys(ZONE_NAMES[lang]).map((zoneId) => (
+									<option key={zoneId} value={zoneId}>
+										{zoneName(zoneId)}
+									</option>
+								))}
+							</select>
+						</label>
+					</div>
+					<ul className={feed?.query === feedQuery ? "feed" : "feed feed-loading"}>
+						{feed?.entries.map((entry) => (
 							<li
 								key={entry.tick}
 								ref={entry.tick === reaction?.target ? reactionRef : undefined}
 								className={entry.tick === reaction?.target || entry.tick === reaction?.foundAt ? "feed-highlight" : undefined}
 							>
-								<span className="feed-tick">{noviTimeLabel(entry.tick)}</span>{" "}
-								<span className="feed-zone">{zoneName(entry.zoneId)}</span>{" "}
-								<span className="feed-action">
-									{actionLabel(entry.action)}
-									{entry.target && entry.action !== "move" && ZONE_NAMES[lang][entry.target] ? ` → ${zoneName(entry.target)}` : ""}
-								</span>
+								<div className="entry-head">
+									<span className="feed-action">
+										{actionLabel(entry.action)}
+										{entry.target && entry.action !== "move" && ZONE_NAMES[lang][entry.target] ? ` → ${zoneName(entry.target)}` : ""}
+									</span>
+									<span className="feed-tick">
+										{zoneName(entry.zoneId)} · {noviTimeLabel(entry.tick)}
+									</span>
+								</div>
 								<p className="feed-reason">"{lang === "de" ? entry.reasonDe : entry.reason}"</p>
 								<p className="feed-outcome">{lang === "de" ? entry.outcomeDe : entry.outcome}</p>
-								{entry.needs && entry.feelings && (
-									<p className="feed-stats">
-										{Object.entries(entry.needs)
-											.map(([key, value]) => `${NEED_LABELS[lang][key] ?? key} ${value.toFixed(2)}`)
-											.join(" · ")}
-										{" — "}
-										{t.mood} {entry.feelings.mood.toFixed(2)} · {t.energy} {entry.feelings.energy.toFixed(2)} · {t.boredom} {(entry.feelings.boredom ?? 0).toFixed(2)}
-									</p>
-								)}
+								{entry.needs && entry.feelings && <MiniGauges groups={[feelingGauges(entry.feelings), needGauges(entry.needs)]} />}
 							</li>
 						))}
-						{currentFeedPage.length === 0 && <li className="status-message">{t.noMemories}</li>}
+						{feed?.entries.length === 0 && <li className="status-message">{isFiltered ? t.noMatches : t.noMemories}</li>}
 					</ul>
-					<div className="feed-pager">
-						<button onClick={handlePrevPage} disabled={pageIndex === 0}>
-							← {t.prevPage}
-						</button>
-						<span className="feed-pager-label">
-							{t.pageOf} {pageIndex + 1}
-						</span>
-						<button onClick={() => void handleNextPage()} disabled={loadingPage || !canGoOlder}>
-							{loadingPage ? t.loadingPage : `${t.nextPage} →`}
-						</button>
-					</div>
+					<Pager page={feedQuery.page} pageCount={feedPageCount} onChange={handleFeedPage} labels={pagerLabels} />
 				</SidebarSection>
 				<SidebarSection title={t.longTerm} {...sectionProps("longTerm")}>
 					{currentLongTermGroup && (
@@ -602,19 +623,7 @@ function App() {
 						))}
 						{longTermGroups.length === 0 && <li className="status-message">{t.noLongTerm}</li>}
 					</ul>
-					{longTermGroups.length > 1 && (
-						<div className="feed-pager">
-							<button onClick={handleNewerGroup} disabled={clampedGroupIndex === 0}>
-								← {t.newerGroup}
-							</button>
-							<span className="feed-pager-label">
-								{clampedGroupIndex + 1}/{longTermGroups.length}
-							</span>
-							<button onClick={handleOlderGroup} disabled={clampedGroupIndex === longTermGroups.length - 1}>
-								{t.olderGroup} →
-							</button>
-						</div>
-					)}
+					<Pager page={clampedGroupIndex + 1} pageCount={longTermGroups.length} onChange={(page) => setLongTermIndex(page - 1)} labels={pagerLabels} />
 				</SidebarSection>
 				<SidebarSection title={t.personality} {...sectionProps("personality")}>
 					{Object.entries(state.personalityTraits).map(([key, value]) => (

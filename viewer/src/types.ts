@@ -82,6 +82,7 @@ export interface NoviState {
 	personality: PersonalityNote[];
 	lastSleepAtTick: number;
 	messages: Message[];
+	messagesWrittenSinceLastSleep: number;
 	lastSignAtTick: number | null;
 	creations: Creation[];
 	isAsleep: boolean;

@@ -29,13 +29,16 @@ export function seedFeedLogIfMissing(state: NoviState): void {
 	writeFileSync(FEED_LOG_PATH, lines.length > 0 ? `${lines}\n` : "", "utf-8");
 }
 
+// One page of the archive in chronological order; offset counts back from the newest match.
 export function readFeedLog(
 	beforeTick: number | null,
 	limit: number,
-	action?: string | null
-): { entries: MemoryEntry[]; hasMore: boolean } {
+	action?: string | null,
+	zoneId?: string | null,
+	offset = 0
+): { entries: MemoryEntry[]; total: number } {
 	if (!existsSync(FEED_LOG_PATH)) {
-		return { entries: [], hasMore: false };
+		return { entries: [], total: 0 };
 	}
 	const lines = readFileSync(FEED_LOG_PATH, "utf-8").split("\n").filter(Boolean);
 	// Entries archived before Novi had its own time still carry a real-world timestamp; never hand it out.
@@ -45,7 +48,8 @@ export function readFeedLog(
 	});
 	const filtered = all
 		.filter((e) => (beforeTick == null ? true : e.tick < beforeTick))
-		.filter((e) => (action ? e.action === action : true));
-	const slice = filtered.slice(Math.max(0, filtered.length - limit));
-	return { entries: slice, hasMore: filtered.length > slice.length };
+		.filter((e) => (action ? e.action === action : true))
+		.filter((e) => (zoneId ? e.zoneId === zoneId : true));
+	const end = Math.max(0, filtered.length - offset);
+	return { entries: filtered.slice(Math.max(0, end - limit), end), total: filtered.length };
 }
