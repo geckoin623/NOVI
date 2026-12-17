@@ -37,6 +37,6 @@ npm install
 npm run dev
 ```
 
-Viewer öffnet unter der von Vite ausgegebenen URL (Standard http://localhost:5173) und pollt die Engine unter http://localhost:4310/state.
+Viewer öffnet unter der von Vite ausgegebenen URL (Standard http://localhost:5173) und pollt die Engine auf demselben Host unter Port 4310. Andere Geräte im Heimnetz erreichen ihn über die IP des Rechners, z.B. http://192.168.x.y:5173.
 
 Die Engine tickt weiter, solange der Prozess läuft — unabhängig davon, ob der Viewer geöffnet ist. Beim Neustart liest sie `data/state.json` und macht dort weiter, wo N-0 aufgehört hat.

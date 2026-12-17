@@ -1,6 +1,7 @@
 import type { CreationLogEntry, MemoryEntry, NoviState, SignKind } from "./types";
 
-const ENGINE_URL = import.meta.env.VITE_ENGINE_URL ?? "http://localhost:4310";
+// Same host the viewer was opened from, so other devices on the network reach the engine too.
+const ENGINE_URL = import.meta.env.VITE_ENGINE_URL ?? `http://${window.location.hostname}:4310`;
 
 export async function fetchState(): Promise<NoviState> {
 	const res = await fetch(`${ENGINE_URL}/state`);
