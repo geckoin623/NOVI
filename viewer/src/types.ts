@@ -51,6 +51,22 @@ export interface Creation {
 	lastMetAtTick: number;
 }
 
+export type CreationEventType = "created" | "shaped" | "met" | "dissolved";
+
+// One moment in a creation's life, with the form it had right then.
+export interface CreationLogEntry {
+	creationId: string;
+	type: CreationEventType;
+	tick: number;
+	zoneId: string;
+	name: string;
+	nameDe: string;
+	form: string;
+	formDe: string;
+	reason: string;
+	reasonDe: string;
+}
+
 export interface NoviState {
 	name: string;
 	tick: number;

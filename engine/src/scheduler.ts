@@ -11,6 +11,7 @@ import { decide } from "./mind/decide.js";
 import { sleep as dream } from "./mind/sleep.js";
 import { saveState } from "./persistence/store.js";
 import { appendFeedLog } from "./persistence/feedLog.js";
+import { appendCreationLog } from "./persistence/creationLog.js";
 
 export interface SchedulerOptions {
 	tickIntervalSeconds: number;
@@ -142,6 +143,22 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	};
 	state.shortTermMemory = addShortTermMemory(state.shortTermMemory, entry);
 	appendFeedLog(entry);
+
+	if (resolved.creationEvent) {
+		const { type, creation } = resolved.creationEvent;
+		appendCreationLog({
+			creationId: creation.id,
+			type,
+			tick: state.tick,
+			zoneId: creation.zoneId,
+			name: creation.name,
+			nameDe: creation.nameDe,
+			form: creation.form,
+			formDe: creation.formDe,
+			reason: decision.reason,
+			reasonDe: decision.reasonDe
+		});
+	}
 
 	if (decision.action === "message" && resolved.valid) {
 		state.messages = [

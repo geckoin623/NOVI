@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { deleteMessage, fetchOlderFeed, fetchState, fetchTickInterval, setTickInterval, wakeUp } from "./api";
-import type { LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey } from "./types";
+import { deleteMessage, fetchCreationLog, fetchOlderFeed, fetchState, fetchTickInterval, setTickInterval, wakeUp } from "./api";
+import type { CreationLogEntry, LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey } from "./types";
 import { TICKS_PER_CYCLE, toNoviTime } from "./time";
+import { CreationsPanel } from "./CreationsPanel";
 import { WorldView } from "./WorldView";
 
 const POLL_INTERVAL_MS = 5000;
@@ -55,9 +56,6 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		noPersonality: "No discernible patterns yet.",
 		messages: "Messages",
 		noMessages: "No messages yet.",
-		creations: "Creations",
-		noCreations: "Nothing created yet.",
-		reshaped: "reshaped",
 		deleteMessage: "Delete",
 		prevPage: "Newer",
 		nextPage: "Older",
@@ -89,9 +87,6 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		noPersonality: "Noch keine erkennbaren Muster.",
 		messages: "Botschaften",
 		noMessages: "Noch keine Botschaften.",
-		creations: "Gebilde",
-		noCreations: "Noch nichts erschaffen.",
-		reshaped: "umgeformt",
 		deleteMessage: "Löschen",
 		prevPage: "Neuere",
 		nextPage: "Ältere",
@@ -168,6 +163,7 @@ function App() {
 	const [actionFilter, setActionFilter] = useState<string>("");
 	const [wakingUp, setWakingUp] = useState(false);
 	const [longTermIndex, setLongTermIndex] = useState(0);
+	const [creationLog, setCreationLog] = useState<CreationLogEntry[]>([]);
 
 	useEffect(() => {
 		localStorage.setItem(LANG_STORAGE_KEY, lang);
@@ -233,6 +229,21 @@ function App() {
 			clearInterval(id);
 		};
 	}, [lang]);
+
+	// Life stories can only grow when a tick has passed.
+	const currentTick = state?.tick;
+	useEffect(() => {
+		if (currentTick === undefined) return;
+		let cancelled = false;
+		fetchCreationLog()
+			.then((log) => {
+				if (!cancelled) setCreationLog(log);
+			})
+			.catch(() => {});
+		return () => {
+			cancelled = true;
+		};
+	}, [currentTick]);
 
 	const langToggle = (
 		<div className="lang-toggle">
@@ -387,24 +398,7 @@ function App() {
 				))}
 			</section>
 
-			<section className="panel">
-				<h2>{t.creations}</h2>
-				<ul className="longterm">
-					{[...state.creations]
-						.sort((a, b) => b.lastShapedAtTick - a.lastShapedAtTick)
-						.map((c) => (
-							<li key={c.id} className="creation-entry">
-								<p className="creation-name">{lang === "de" ? c.nameDe : c.name}</p>
-								<p>{lang === "de" ? c.formDe : c.form}</p>
-								<p className="feed-stats">
-									{zoneName(c.zoneId)} · {noviTimeLabel(c.createdAtTick)}
-									{c.timesShaped > 0 ? ` · ${c.timesShaped}× ${t.reshaped}` : ""}
-								</p>
-							</li>
-						))}
-					{state.creations.length === 0 && <li className="status-message">{t.noCreations}</li>}
-				</ul>
-			</section>
+			<CreationsPanel creations={state.creations} log={creationLog} lang={lang} zoneName={zoneName} timeLabel={noviTimeLabel} />
 
 			<section className="panel">
 				<h2>{t.messages}</h2>

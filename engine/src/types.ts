@@ -84,6 +84,22 @@ export interface Creation {
 	lastMetAtTick: number; // last time N-0 made, reshaped or came upon it
 }
 
+export type CreationEventType = "created" | "shaped" | "met" | "dissolved";
+
+// One moment in a creation's life, with the form it had right then.
+export interface CreationLogEntry {
+	creationId: string;
+	type: CreationEventType;
+	tick: number;
+	zoneId: string;
+	name: string;
+	nameDe: string;
+	form: string;
+	formDe: string;
+	reason: string;
+	reasonDe: string;
+}
+
 export type CreationContent = Pick<Creation, "name" | "nameDe" | "form" | "formDe">;
 
 // Captured when a message is deleted from outside (the viewer), before it's removed from

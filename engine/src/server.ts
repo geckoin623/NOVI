@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import type { NoviState } from "./types.js";
 import type { SchedulerController } from "./scheduler.js";
 import { readFeedLog } from "./persistence/feedLog.js";
+import { readCreationLog } from "./persistence/creationLog.js";
 import { saveState } from "./persistence/store.js";
 import { applyNeedsDelta } from "./mind/needs.js";
 import { applyFeelingsDelta } from "./mind/feelings.js";
@@ -42,6 +43,12 @@ export function startServer(getState: () => NoviState, port: number, scheduler: 
 			const limit = limitParam ? Number(limitParam) : 30;
 			res.setHeader("Content-Type", "application/json");
 			res.end(JSON.stringify(readFeedLog(before, limit, actionParam)));
+			return;
+		}
+
+		if (req.url === "/creation-log" && req.method === "GET") {
+			res.setHeader("Content-Type", "application/json");
+			res.end(JSON.stringify(readCreationLog()));
 			return;
 		}
 

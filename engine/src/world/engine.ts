@@ -1,4 +1,4 @@
-import type { ActionId, Creation, CreationContent, Needs, NoviState } from "../types.js";
+import type { ActionId, Creation, CreationContent, CreationEventType, Needs, NoviState } from "../types.js";
 import { ACTIONS, MAX_CREATIONS_PER_ZONE, MAX_MESSAGES_PER_SLEEP_CYCLE, getAction, getZone, otherZoneIds } from "./definition.js";
 
 export interface ResolvedAction {
@@ -10,6 +10,7 @@ export interface ResolvedAction {
 	energyDelta: number;
 	newZoneId: string;
 	nextCreations: Creation[];
+	creationEvent?: { type: CreationEventType; creation: Creation }; // set when something happened to a creation
 }
 
 const ZONE_MATCH_MULTIPLIER = 1;
@@ -136,7 +137,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					moodDelta: 0.18 * mult,
 					energyDelta: -0.1,
 					newZoneId: state.zoneId,
-					nextCreations: state.creations.map((c) => (c.id === met.id ? { ...c, lastMetAtTick: state.tick } : c))
+					nextCreations: state.creations.map((c) => (c.id === met.id ? { ...c, lastMetAtTick: state.tick } : c)),
+					creationEvent: { type: "met", creation: met }
 				};
 			}
 			return {
@@ -192,7 +194,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				moodDelta: 0.12 * mult,
 				energyDelta: -0.2,
 				newZoneId: state.zoneId,
-				nextCreations: [...state.creations, created]
+				nextCreations: [...state.creations, created],
+				creationEvent: { type: "created", creation: created }
 			};
 		}
 		case "shape": {
@@ -219,7 +222,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				moodDelta: 0.1,
 				energyDelta: -0.15,
 				newZoneId: state.zoneId,
-				nextCreations: state.creations.map((c) => (c.id === before.id ? after : c))
+				nextCreations: state.creations.map((c) => (c.id === before.id ? after : c)),
+				creationEvent: { type: "shaped", creation: after }
 			};
 		}
 		case "dissolve": {
@@ -232,7 +236,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				moodDelta: 0,
 				energyDelta: -0.05,
 				newZoneId: state.zoneId,
-				nextCreations: state.creations.filter((c) => c.id !== gone.id)
+				nextCreations: state.creations.filter((c) => c.id !== gone.id),
+				creationEvent: { type: "dissolved", creation: gone }
 			};
 		}
 		case "signal": {

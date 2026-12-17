@@ -1,4 +1,4 @@
-import type { MemoryEntry, NoviState } from "./types";
+import type { CreationLogEntry, MemoryEntry, NoviState } from "./types";
 
 const ENGINE_URL = import.meta.env.VITE_ENGINE_URL ?? "http://localhost:4310";
 
@@ -51,6 +51,14 @@ export async function fetchOlderFeed(
 		throw new Error(`Engine responded with ${res.status}`);
 	}
 	return res.json() as Promise<{ entries: MemoryEntry[]; hasMore: boolean }>;
+}
+
+export async function fetchCreationLog(): Promise<CreationLogEntry[]> {
+	const res = await fetch(`${ENGINE_URL}/creation-log`);
+	if (!res.ok) {
+		throw new Error(`Engine responded with ${res.status}`);
+	}
+	return res.json() as Promise<CreationLogEntry[]>;
 }
 
 export async function deleteMessage(id: string): Promise<void> {
