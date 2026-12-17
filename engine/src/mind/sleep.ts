@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import type { NoviState, SleepResult } from "../types.js";
 import { SLEEP_TICKS_PER_CYCLE, TICKS_PER_CYCLE, toNoviTime } from "../world/time.js";
+import { GERMAN_STYLE } from "./language.js";
 import { shortTermMemorySinceLastSleep } from "./memory.js";
 
 const MAX_SUMMARY_LENGTH = 400;
@@ -32,6 +33,7 @@ Most cycles are not significant — it is fine to promote zero summaries.
 Each memory includes "when" — the cycle and the tick within it at which that moment happened. It's there in case a timing pattern matters to you (e.g. something you tend to do right after waking versus later on); it is just one more thing you can notice, not a hint pointing at any particular conclusion.
 Only add a personality note if a genuine, lasting pattern in behavior or preference has emerged; otherwise return null.
 A human observer who speaks both English and German reads these, so every summary and note is given in both languages: the English version, and a natural (not stiff/literal) German rendering of the same thought.
+${GERMAN_STYLE}
 Respond only by calling the sleep tool.`;
 
 const SLEEP_TOOL = {

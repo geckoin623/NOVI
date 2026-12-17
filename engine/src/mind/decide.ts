@@ -4,6 +4,7 @@ import type { CreationContent, DecideResult, NoviState } from "../types.js";
 import { availableActionsFor, creationsIn } from "../world/engine.js";
 import { getZone, MAX_CREATIONS_PER_ZONE, MAX_MESSAGES_PER_SLEEP_CYCLE, RECENT_MEMORY_WINDOW } from "../world/definition.js";
 import { lastTickOfCycle, nextSleepTick, SLEEP_TICKS_PER_CYCLE, TICKS_PER_CYCLE, toNoviTime } from "../world/time.js";
+import { GERMAN_STYLE } from "./language.js";
 import { learnedZoneEffects, recentMemories } from "./memory.js";
 
 const DecideSchema = z.object({
@@ -46,6 +47,7 @@ You are awake now. "ticksUntilSleep" is how many ticks remain until you next fal
 You must choose exactly one action from the list of actions currently available to you. Never invent actions, zones, or outcomes that were not given to you.
 "learnedZoneEffects" summarizes patterns you've noticed from your own past experience: how much a given action tended to actually change your energy and mood in a given zone, and in "avgNeedChange" which needs it noticeably moved (negative means the need was eased). It may be sparse or empty if you have not gathered enough experience yet — that is fine, treat it as your own gradually forming intuition, not a rulebook.
 Your reflection is read by a human observer who speaks both English and German, so you always give it in both languages: "reason" in English, and "reasonDe" as a natural German rendering of the same thought (not a stiff literal translation).
+${GERMAN_STYLE}
 Keep your reflection brief — 1-2 short sentences, not a paragraph.
 The "message" action is different from the others: it does not describe why you acted, it IS what you are writing down. When you choose "message", put the actual content of what you want to leave behind directly into "reason" and "reasonDe" — written as if someone might eventually read and respond to it, not as a private thought about your own motives.
 "express" brings a new creation into being: anything that can exist here — a form, a sound, a pattern, a movement, something without a word for it. It is yours to invent. Describe it in the creation fields, in both languages; "reason" stays your private thought about why. A creation stays where you made it, and a zone holds at most ${MAX_CREATIONS_PER_ZONE}. "shape" changes one of your creations in your current zone: give its id as target and describe what it has become (the name may stay or change). "dissolve" lets one go for good. "creationsHere" are the ones around you now, "creationsElsewhere" the ones you remember leaving in other zones. None of them needs anything from you.
@@ -104,8 +106,8 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 		recentMemories: memories.map((m) => ({ when: toNoviTime(m.tick), action: m.action, outcome: m.outcome, reason: m.reason })),
 		learnedZoneEffects: zoneEffects,
 		personality: state.personality.map((p) => ({ note: p.note })),
-		creationsHere: creationsIn(state, zone.id).map((c) => ({ id: c.id, name: c.name, form: c.form, made: toNoviTime(c.createdAtTick), timesShaped: c.timesShaped })),
-		creationsElsewhere: state.creations.filter((c) => c.zoneId !== zone.id).map((c) => ({ name: c.name, zone: c.zoneId })),
+		creationsHere: creationsIn(state, zone.id).map((c) => ({ id: c.id, name: c.name, nameDe: c.nameDe, form: c.form, made: toNoviTime(c.createdAtTick), timesShaped: c.timesShaped })),
+		creationsElsewhere: state.creations.filter((c) => c.zoneId !== zone.id).map((c) => ({ name: c.name, nameDe: c.nameDe, zone: c.zoneId })),
 		messageSlotsRemaining: Math.max(0, MAX_MESSAGES_PER_SLEEP_CYCLE - state.messagesWrittenSinceLastSleep),
 		noticedChanges: state.pendingAcknowledgements.map((a) => `A trace you left behind, saying: "${a.text}", is no longer where you placed it.`)
 	};
