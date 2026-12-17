@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { deleteMessage, fetchCreationLog, fetchOlderFeed, fetchState, fetchTickInterval, setTickInterval, wakeUp } from "./api";
 import type { CreationLogEntry, LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey } from "./types";
 import { TICKS_PER_CYCLE, toNoviTime } from "./time";
@@ -169,17 +169,23 @@ function App() {
 		localStorage.setItem(LANG_STORAGE_KEY, lang);
 	}, [lang]);
 
+	// Asked again on every (re)connect and tick: the engine may have been unreachable at first, and a
+	// restart resets its speed. Never while the slider is being moved, so it can't jump away.
+	const adjustingSpeed = useRef(false);
+	const connected = state !== null && error === null;
+	const currentTick = state?.tick;
 	useEffect(() => {
+		if (!connected) return;
 		let cancelled = false;
 		fetchTickInterval()
 			.then((seconds) => {
-				if (!cancelled) setTickSeconds(seconds);
+				if (!cancelled && !adjustingSpeed.current) setTickSeconds(seconds);
 			})
 			.catch(() => {});
 		return () => {
 			cancelled = true;
 		};
-	}, []);
+	}, [connected, currentTick]);
 
 	const handleSpeedCommit = async (seconds: number) => {
 		setTickSeconds(seconds);
@@ -188,6 +194,8 @@ function App() {
 			setTickSeconds(confirmed);
 		} catch {
 			// engine unreachable; local polling will surface the error state
+		} finally {
+			adjustingSpeed.current = false;
 		}
 	};
 
@@ -231,7 +239,6 @@ function App() {
 	}, [lang]);
 
 	// Life stories can only grow when a tick has passed.
-	const currentTick = state?.tick;
 	useEffect(() => {
 		if (currentTick === undefined) return;
 		let cancelled = false;
@@ -373,7 +380,10 @@ function App() {
 					max={600}
 					step={5}
 					value={tickSeconds ?? 60}
-					onChange={(e) => setTickSeconds(Number(e.target.value))}
+					onChange={(e) => {
+						adjustingSpeed.current = true;
+						setTickSeconds(Number(e.target.value));
+					}}
 					onMouseUp={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
 					onTouchEnd={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
 					onKeyUp={(e) => void handleSpeedCommit(Number((e.target as HTMLInputElement).value))}
