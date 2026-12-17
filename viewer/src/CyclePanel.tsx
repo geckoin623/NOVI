@@ -1,4 +1,5 @@
 import { useEffect, useState, type PointerEvent } from "react";
+import { CycleNav } from "./CycleNav";
 import { fetchCycle } from "./api";
 import { average, findingsOf, NEED_PRESSURE_THRESHOLD } from "./findings";
 import { TICKS_PER_CYCLE } from "./time";
@@ -225,18 +226,14 @@ export function CyclePanel({
 
 	return (
 		<div className="cycle-review">
-			<nav className="cycle-nav">
-				<button onClick={() => go(cycle - 1)} disabled={cycle <= 1} aria-label={t.previous} title={t.previous}>
-					‹
-				</button>
-				<span>
-					{t.cycle} {cycle}
-					{cycle === running && <small>{t.running}</small>}
-				</span>
-				<button onClick={() => go(cycle + 1)} disabled={cycle >= running} aria-label={t.next} title={t.next}>
-					›
-				</button>
-			</nav>
+			<CycleNav
+				onEarlier={cycle > 1 ? () => go(cycle - 1) : null}
+				onLater={cycle < running ? () => go(cycle + 1) : null}
+				labels={{ earlier: t.previous, later: t.next }}
+			>
+				{t.cycle} {cycle}
+				{cycle === running && <small>{t.running}</small>}
+			</CycleNav>
 
 			{review && points.length === 0 && <p className="status-message">{t.empty}</p>}
 			{points.length > 0 && (

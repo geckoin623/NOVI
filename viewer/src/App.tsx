@@ -8,6 +8,7 @@ import { CyclePanel } from "./CyclePanel";
 import { boredomGauge, energyGauge, moodGauge, needGauge } from "./gauges";
 import { InfoBar } from "./InfoBar";
 import { MiniGauges } from "./MiniGauges";
+import { CycleNav } from "./CycleNav";
 import { Pager } from "./Pager";
 import { SidebarSection } from "./SidebarSection";
 import { WorldView } from "./WorldView";
@@ -86,8 +87,8 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		messagesLeft: "N-0's messages left:",
 		messagesLeftAsleep: "N-0's messages after waking:",
 		of: "of",
-		prevPage: "Newer",
-		nextPage: "Older",
+		newer: "Newer",
+		older: "Older",
 		pageOf: "Page",
 		filterAction: "Action",
 		filterZone: "Place",
@@ -124,8 +125,8 @@ const TEXT: Record<Lang, Record<string, string>> = {
 		messagesLeft: "N-0s Botschaften übrig:",
 		messagesLeftAsleep: "N-0s Botschaften ab Erwachen:",
 		of: "von",
-		prevPage: "Neuere",
-		nextPage: "Ältere",
+		newer: "Neuere",
+		older: "Ältere",
 		pageOf: "Seite",
 		filterAction: "Aktion",
 		filterZone: "Ort",
@@ -350,7 +351,7 @@ function App() {
 	};
 	const sleepRemainingTicks = Math.max(0, (state.sleepUntilTick ?? state.tick) - state.tick);
 
-	const pagerLabels = { newer: t.prevPage, older: t.nextPage, page: t.pageOf };
+	const pagerLabels = { newer: t.newer, older: t.older, page: t.pageOf };
 
 	const handleFeedPage = (page: number) => {
 		setFeedQuery((q) => ({ ...q, page, before: page === 1 ? null : (q.before ?? (latestTick ?? state.tick) + 1) }));
@@ -541,9 +542,13 @@ function App() {
 				</SidebarSection>
 				<SidebarSection title={t.longTerm} {...sectionProps("longTerm")}>
 					{currentLongTermGroup && (
-						<p className="day-card-label">
+						<CycleNav
+							onEarlier={clampedGroupIndex < longTermGroups.length - 1 ? () => setLongTermIndex(clampedGroupIndex + 1) : null}
+							onLater={clampedGroupIndex > 0 ? () => setLongTermIndex(clampedGroupIndex - 1) : null}
+							labels={{ earlier: t.older, later: t.newer }}
+						>
 							{noviTimeLabel(currentLongTermGroup.sleptAtTick)}
-						</p>
+						</CycleNav>
 					)}
 					<ul className="longterm">
 						{(currentLongTermGroup?.entries ?? []).map((m, i) => (
@@ -551,7 +556,6 @@ function App() {
 						))}
 						{longTermGroups.length === 0 && <li className="status-message">{t.noLongTerm}</li>}
 					</ul>
-					<Pager page={clampedGroupIndex + 1} pageCount={longTermGroups.length} onChange={(page) => setLongTermIndex(page - 1)} labels={pagerLabels} />
 				</SidebarSection>
 				<SidebarSection title={t.personality} {...sectionProps("personality")}>
 					{Object.entries(state.personalityTraits).map(([key, value]) => (

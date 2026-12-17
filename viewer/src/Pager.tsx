@@ -8,6 +8,7 @@ function pageSlots(page: number, pageCount: number): (number | "gap")[] {
 	return [1, "gap", page - 1, page, page + 1, "gap", pageCount];
 }
 
+// Time runs from left to right, as everywhere in the viewer: the oldest page is number 1, the newest comes last.
 export function Pager({
 	page,
 	pageCount,
@@ -20,23 +21,25 @@ export function Pager({
 	labels: { newer: string; older: string; page: string };
 }) {
 	if (pageCount <= 1) return null;
+	const fromOldest = (n: number) => pageCount - n + 1;
+	const position = fromOldest(page);
 	return (
 		<nav className="pager" aria-label={labels.page}>
-			<button onClick={() => onChange(page - 1)} disabled={page <= 1} aria-label={labels.newer} title={labels.newer}>
+			<button onClick={() => onChange(page + 1)} disabled={page >= pageCount} aria-label={labels.older} title={labels.older}>
 				‹
 			</button>
-			{pageSlots(page, pageCount).map((slot, i) =>
+			{pageSlots(position, pageCount).map((slot, i) =>
 				slot === "gap" ? (
 					<span key={i} className="pager-gap">
 						…
 					</span>
 				) : (
-					<button key={i} onClick={() => onChange(slot)} aria-label={`${labels.page} ${slot}`} aria-current={slot === page ? "page" : undefined}>
+					<button key={i} onClick={() => onChange(fromOldest(slot))} aria-label={`${labels.page} ${slot}`} aria-current={slot === position ? "page" : undefined}>
 						{slot}
 					</button>
 				)
 			)}
-			<button onClick={() => onChange(page + 1)} disabled={page >= pageCount} aria-label={labels.older} title={labels.older}>
+			<button onClick={() => onChange(page - 1)} disabled={page <= 1} aria-label={labels.newer} title={labels.newer}>
 				›
 			</button>
 		</nav>
