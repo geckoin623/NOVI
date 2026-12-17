@@ -68,13 +68,17 @@ export function WorldView({
 	mood,
 	energy,
 	zoneLabel,
-	creations
+	creations,
+	selectedCreationId,
+	onSelectCreation
 }: {
 	zoneId: string;
 	mood: number;
 	energy: number;
 	zoneLabel: (zoneId: string) => string;
 	creations: { id: string; zoneId: string; name: string }[];
+	selectedCreationId: string | null;
+	onSelectCreation: (id: string) => void;
 }) {
 	const layout = useSyncExternalStore(subscribeToTall, () => TALL_QUERY.matches) ? TALL_LAYOUT : WIDE_LAYOUT;
 	const pos = layout.zones[zoneId] ?? { x: layout.width / 2, y: layout.height / 2 };
@@ -104,7 +108,19 @@ export function WorldView({
 								const cx = p.x + Math.cos(angle) * CREATION_RING_RADIUS;
 								const cy = p.y + Math.sin(angle) * CREATION_RING_RADIUS;
 								return (
-									<g key={c.id} className="world-creation">
+									<g
+										key={c.id}
+										className={c.id === selectedCreationId ? "world-creation world-creation-selected" : "world-creation"}
+										role="button"
+										tabIndex={0}
+										aria-label={c.name}
+										onClick={() => onSelectCreation(c.id)}
+										onKeyDown={(e) => {
+											if (e.key !== "Enter" && e.key !== " ") return;
+											e.preventDefault();
+											onSelectCreation(c.id);
+										}}
+									>
 										<title>{c.name}</title>
 										<circle cx={cx} cy={cy} r={3} className="world-creation-hit" />
 										<circle cx={cx} cy={cy} r={1.3} />

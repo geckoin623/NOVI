@@ -155,6 +155,8 @@ function App() {
 	const [actionFilter, setActionFilter] = useState<string>("");
 	const [wakingUp, setWakingUp] = useState(false);
 	const [openSection, setOpenSection] = useState<SectionId | null>(null);
+	// A fresh object per click, so clicking the same creation again brings it back into view.
+	const [selectedCreation, setSelectedCreation] = useState<{ id: string } | null>(null);
 	const [longTermIndex, setLongTermIndex] = useState(0);
 	const [creationLog, setCreationLog] = useState<CreationLogEntry[]>([]);
 
@@ -333,7 +335,13 @@ function App() {
 	};
 
 	const latestEntry = state.shortTermMemory[state.shortTermMemory.length - 1];
+	const handleSelectCreation = (id: string) => {
+		setSelectedCreation({ id });
+		setOpenSection("creations");
+	};
+
 	const handleOpenLatest = () => {
+		setSelectedCreation(null);
 		handleFilterChange("");
 		setOpenSection("feed");
 	};
@@ -352,7 +360,10 @@ function App() {
 
 	const sectionProps = (id: SectionId) => ({
 		open: openSection === id,
-		onToggle: () => setOpenSection((current) => (current === id ? null : id))
+		onToggle: () => {
+			setSelectedCreation(null);
+			setOpenSection((current) => (current === id ? null : id));
+		}
 	});
 
 	return (
@@ -389,6 +400,8 @@ function App() {
 					energy={state.feelings.energy}
 					zoneLabel={zoneName}
 					creations={state.creations.map((c) => ({ id: c.id, zoneId: c.zoneId, name: lang === "de" ? c.nameDe : c.name }))}
+					selectedCreationId={selectedCreation?.id ?? null}
+					onSelectCreation={handleSelectCreation}
 				/>
 				<div className="latest-slot">
 					{latestEntry && (
@@ -404,7 +417,7 @@ function App() {
 
 			<aside className="sidebar">
 				<SidebarSection title={t.creations} count={state.creations.length} {...sectionProps("creations")}>
-					<CreationsPanel creations={state.creations} log={creationLog} lang={lang} zoneName={zoneName} timeLabel={noviTimeLabel} />
+					<CreationsPanel selected={selectedCreation} creations={state.creations} log={creationLog} lang={lang} zoneName={zoneName} timeLabel={noviTimeLabel} />
 				</SidebarSection>
 				<SidebarSection title={t.messages} count={state.messages.length} {...sectionProps("messages")}>
 					<ul className="longterm">

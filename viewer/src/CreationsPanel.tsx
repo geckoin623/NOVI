@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import type { Creation, CreationEventType, CreationLogEntry } from "./types";
 
 type Lang = "de" | "en";
@@ -48,12 +49,14 @@ function Story({ entries, lang, timeLabel }: { entries: CreationLogEntry[]; lang
 }
 
 export function CreationsPanel({
+	selected,
 	creations,
 	log,
 	lang,
 	zoneName,
 	timeLabel
 }: {
+	selected: { id: string } | null;
 	creations: Creation[];
 	log: CreationLogEntry[];
 	lang: Lang;
@@ -61,6 +64,17 @@ export function CreationsPanel({
 	timeLabel: (tick: number) => string;
 }) {
 	const t = TEXT[lang];
+	const selectedEntry = useRef<HTMLLIElement>(null);
+
+	// Only when one is picked in the world, not on every update, so reading on is never interrupted.
+	useEffect(() => {
+		const entry = selectedEntry.current;
+		if (!selected || !entry) return;
+		const story = entry.querySelector("details");
+		if (story) story.open = true;
+		entry.scrollIntoView({ block: "start" });
+	}, [selected]);
+
 	const storyOf = (id: string) => log.filter((e) => e.creationId === id);
 	const alive = [...creations].sort((a, b) => b.lastShapedAtTick - a.lastShapedAtTick);
 	const dissolved = log.filter((e) => e.type === "dissolved").reverse();
@@ -69,7 +83,11 @@ export function CreationsPanel({
 		<>
 			<ul className="longterm">
 				{alive.map((c) => (
-					<li key={c.id} className="creation-entry">
+					<li
+						key={c.id}
+						ref={c.id === selected?.id ? selectedEntry : undefined}
+						className={c.id === selected?.id ? "creation-entry creation-entry-selected" : "creation-entry"}
+					>
 						<p className="creation-name">{lang === "de" ? c.nameDe : c.name}</p>
 						<p>{lang === "de" ? c.formDe : c.form}</p>
 						<p className="feed-stats">

@@ -603,6 +603,13 @@ h2 {
 	padding-left: 12px;
 }
 
+.creation-entry-selected {
+	padding: 8px 10px 10px 12px;
+	background: rgba(196, 181, 253, 0.1);
+	border-radius: 0 8px 8px 0;
+	scroll-margin-top: 6px;
+}
+
 .creation-entry p {
 	margin: 0;
 }
@@ -743,10 +750,18 @@ h2 {
 .world-creation {
 	fill: #c4b5fd;
 	opacity: 0.85;
+	cursor: pointer;
+	outline: none;
 }
 
 .world-creation-hit {
 	fill: transparent;
+}
+
+.world-creation-selected .world-creation-hit,
+.world-creation:focus-visible .world-creation-hit {
+	stroke: #ede9fe;
+	stroke-width: 0.4;
 }
 
 .world-creation:hover {
