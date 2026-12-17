@@ -9,6 +9,7 @@ import { updatePersonalityTraits } from "./mind/personality.js";
 import { addExperience, addPersonalityNote, addShortTermMemory, computeBoredom, noveltyFactor, promoteToLongTerm } from "./mind/memory.js";
 import { decide } from "./mind/decide.js";
 import { sleep as dream } from "./mind/sleep.js";
+import { recoverFromSleep } from "./mind/recovery.js";
 import { saveState } from "./persistence/store.js";
 import { appendFeedLog } from "./persistence/feedLog.js";
 import { appendCreationLog } from "./persistence/creationLog.js";
@@ -81,6 +82,9 @@ export function startScheduler(state: NoviState, options: SchedulerOptions): Sch
 }
 
 function wake(state: NoviState): void {
+	const recovered = recoverFromSleep(state.needs, state.feelings, state.tick - state.lastSleepAtTick);
+	state.needs = recovered.needs;
+	state.feelings = recovered.feelings;
 	state.isAsleep = false;
 	state.sleepUntilTick = null;
 	// Whatever changed during sleep is only now there to be noticed, so its notice window starts at waking.
