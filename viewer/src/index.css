@@ -1262,9 +1262,15 @@ h2 {
 
 /* Small screens: the sidebar becomes a row of buttons at the bottom that grows into a sheet over the world. */
 @media (max-width: 760px) {
+	/* Fixed rows, so the stage knows how much room the buttons take and nothing hides behind them. */
+	.layout {
+		--menu-columns: 3;
+		--menu-height: calc(2 * 40px + 2px);
+	}
+
 	.stage {
 		left: 0;
-		padding: 10px 10px 112px;
+		padding: 10px 10px calc(var(--menu-height) + 18px);
 		gap: 8px;
 	}
 
@@ -1314,15 +1320,30 @@ h2 {
 	}
 
 	.layout:not(.layout-sidebar-open) .sidebar {
-		flex-flow: row wrap;
+		display: grid;
+		grid-template-columns: repeat(var(--menu-columns), auto);
+		grid-auto-rows: 40px;
 	}
 
 	.layout:not(.layout-sidebar-open) .sidebar-section {
-		flex: 1 1 auto;
 		border-bottom: 0;
 	}
 
 	.sidebar-section h2 button {
-		padding: 11px 14px;
+		padding: 8px 14px;
+	}
+}
+
+@media (max-width: 560px) {
+	.layout {
+		--menu-columns: 2;
+		--menu-height: calc(3 * 40px + 2px);
+	}
+
+	.sidebar-section h2 button {
+		padding: 8px 10px;
+		gap: 6px;
+		letter-spacing: 0.5px;
+		white-space: nowrap;
 	}
 }
