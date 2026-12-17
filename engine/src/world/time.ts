@@ -24,10 +24,15 @@ export function lastTickOfCycle(absoluteTick: number): number {
 	return toNoviTime(absoluteTick).cycle * TICKS_PER_CYCLE;
 }
 
-// True once the waking part of the current cycle is over, unless N-0 already slept in this cycle
-// (e.g. was woken early) — then it stays awake until the next cycle's sleep.
+// The absolute tick at which N-0 next falls asleep (never in the past): the end of the current cycle's
+// waking part, unless it already slept in this cycle (e.g. was woken early) — then the next cycle's.
+export function nextSleepTick(absoluteTick: number, lastSleepAtTick: number): number {
+	const cycleStart = absoluteTick - toNoviTime(absoluteTick).tick;
+	const alreadySlept = lastSleepAtTick > cycleStart;
+	const sleepTick = cycleStart + (alreadySlept ? TICKS_PER_CYCLE : 0) + AWAKE_TICKS_PER_CYCLE;
+	return Math.max(absoluteTick, sleepTick);
+}
+
 export function isSleepDue(absoluteTick: number, lastSleepAtTick: number): boolean {
-	const { tick } = toNoviTime(absoluteTick);
-	const cycleStart = absoluteTick - tick;
-	return tick >= AWAKE_TICKS_PER_CYCLE && lastSleepAtTick <= cycleStart;
+	return nextSleepTick(absoluteTick, lastSleepAtTick) === absoluteTick;
 }
