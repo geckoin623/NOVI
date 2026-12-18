@@ -35,6 +35,9 @@ const TEXT = {
 		foundNoThought: "N-0 has just found it",
 		metAgain: (times: number) => (times === 1 ? "N-0 came upon it once more" : `N-0 came upon it ${times} more times`),
 		took: "Message taken",
+		noticedAfter: (ticks: number) => `N-0 noticed it ${ticks} ${ticks === 1 ? "tick" : "ticks"} later and thought:`,
+		noticedAfterSleep: "N-0 noticed it on waking and thought:",
+		failed: "Couldn't be left behind:",
 		take: "Take the message away",
 		newer: "Newer",
 		older: "Older",
@@ -50,6 +53,9 @@ const TEXT = {
 		foundNoThought: "N-0 hat es gerade gefunden",
 		metAgain: (times: number) => `N-0 ist noch ${times}-mal darauf gestoßen`,
 		took: "Botschaft mitgenommen",
+		noticedAfter: (ticks: number) => `N-0 bemerkte es ${ticks} ${ticks === 1 ? "Tick" : "Ticks"} später und dachte:`,
+		noticedAfterSleep: "N-0 bemerkte es nach dem Aufwachen und dachte:",
+		failed: "Konnte nicht hinterlassen werden:",
 		take: "Botschaft mitnehmen",
 		newer: "Neuere",
 		older: "Ältere",
@@ -80,6 +86,12 @@ export function ConversationPanel({
 	const current = Math.min(page, pageCount);
 	const shown = [...exchanges].reverse().slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
+	const noticedLine = ({ takenAtTick, noticed }: Exchange) => {
+		if (!noticed || takenAtTick === null) return null;
+		const ticks = noticed.tick - takenAtTick;
+		return ticks > 1 ? t.noticedAfterSleep : t.noticedAfter(ticks);
+	};
+
 	const foundLine = ({ sign, reaction }: Exchange) => {
 		if (!sign) return null;
 		if (sign.foundAtTick === null) return t.notFound;
@@ -92,7 +104,7 @@ export function ConversationPanel({
 			<ol className="exchanges">
 				{shown.map((x) => (
 					<li key={x.id} className="exchange">
-						<div className="bubble">
+						<div className={x.failed ? "bubble bubble-failed" : "bubble"}>
 							<div className="bubble-head">
 								<b>N-0</b> {timeLabel(x.tick)}
 								{x.isThere && (
@@ -105,6 +117,11 @@ export function ConversationPanel({
 							</div>
 							<p>{lang === "de" ? x.textDe : x.text}</p>
 						</div>
+						{x.failed && (
+							<p className="exchange-note">
+								{t.failed} {lang === "de" ? x.failed.outcomeDe : x.failed.outcome}
+							</p>
+						)}
 
 						{x.sign && (
 							<>
@@ -126,13 +143,21 @@ export function ConversationPanel({
 						)}
 						{x.metAgainAtTicks.length > 0 && <p className="exchange-note">{t.metAgain(x.metAgainAtTicks.length)}</p>}
 
-						{!x.isThere && (
+						{!x.isThere && !x.failed && (
 							<div className="bubble bubble-you">
 								<div className="bubble-head">
 									<b>{t.you}</b> {x.takenAtTick !== null && timeLabel(x.takenAtTick)}
 								</div>
 								<p>{t.took}</p>
 							</div>
+						)}
+						{x.noticed && (
+							<>
+								<p className="exchange-note">{noticedLine(x)}</p>
+								<div className="bubble">
+									<p className="bubble-thought">"{lang === "de" ? x.noticed.textDe : x.noticed.text}"</p>
+								</div>
+							</>
 						)}
 
 						{x.isThere && !x.sign && canSign && (

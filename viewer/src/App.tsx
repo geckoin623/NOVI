@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useContactSound } from "./contactSound";
 import { deleteMessage, fetchConversation, fetchCreationLog, fetchFeed, fetchState, fetchTickInterval, leaveSign, setTickInterval, wakeUp } from "./api";
 import type { CreationLogEntry, Exchange, LongTermMemory, MemoryEntry, NoviState, PersonalityTraitKey, SignKind } from "./types";
 import { toNoviTime } from "./time";
@@ -263,6 +264,8 @@ function App() {
 		};
 	}, [lang]);
 
+	useContactSound(state);
+
 	const latestTick = state?.shortTermMemory.at(-1)?.tick;
 	// Taking a message adds a feed entry without a tick passing.
 	const messageCount = state?.messages.length;
@@ -456,7 +459,7 @@ function App() {
 					onSelectCreation={handleSelectCreation}
 				/>
 				<div className="latest-slot">
-					{latestEntry && (
+					{latestEntry && !state.isAsleep && (
 						<button key={latestEntry.tick} className="latest" onClick={handleOpenLatest}>
 							<span className="latest-meta">
 								<span className="feed-action">{actionLabel(latestEntry.action)}</span>
@@ -574,7 +577,11 @@ function App() {
 			</aside>
 
 			<button className="settings-button" popoverTarget="settings" aria-label={t.settings} title={t.settings}>
-				⚙
+				<svg viewBox="0 0 24 24" aria-hidden="true">
+					<path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
+					<circle cx="15" cy="7" r="2" />
+					<circle cx="9" cy="17" r="2" />
+				</svg>
 			</button>
 			<div id="settings" popover="auto" className="settings">
 				<h2>{t.settings}</h2>

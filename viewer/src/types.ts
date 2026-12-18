@@ -16,6 +16,7 @@ export interface MemoryEntry {
 	moodDelta: number;
 	needs: Record<string, number>; // older entries carry needs N-0 no longer has
 	feelings: { mood: number; energy: number; boredom?: number }; // boredom was a feeling once
+	noticedTakings?: { text: string; textDe: string }[];
 }
 
 export interface LongTermMemory {
@@ -52,6 +53,8 @@ export interface Exchange {
 	sign: { kind: SignKind; leftAtTick: number | null; foundAtTick: number | null } | null;
 	reaction: { tick: number; text: string; textDe: string } | null;
 	metAgainAtTicks: number[];
+	noticed: { tick: number; text: string; textDe: string } | null;
+	failed: { outcome: string; outcomeDe: string } | null;
 }
 
 // Mirrors engine/src/persistence/cycleReview.ts

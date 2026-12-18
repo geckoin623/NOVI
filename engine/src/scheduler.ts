@@ -100,6 +100,7 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	state.needs = riseOverTime(state.needs, needWeights(state.personalityTraits));
 
 	const whenChoosing = { needs: state.needs, feelings: state.feelings };
+	const firstNoticed = state.pendingAcknowledgements.filter((a) => !a.noticed);
 
 	// Decide: a deleted message stays in state.pendingAcknowledgements (and so in decide()'s
 	// "noticedChanges") for RECENT_MEMORY_WINDOW ticks — the same horizon as any other memory — so
@@ -115,7 +116,7 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	}
 
 	// Drop notices that have aged out of that window, unmentioned — not a standing fact forever.
-	state.pendingAcknowledgements = state.pendingAcknowledgements.filter((a) => state.tick - a.sinceTick < RECENT_MEMORY_WINDOW);
+	state.pendingAcknowledgements = state.pendingAcknowledgements.map((a) => ({ ...a, noticed: true })).filter((a) => state.tick - a.sinceTick < RECENT_MEMORY_WINDOW);
 
 	// World resolves the action (world controls what actually happens)
 	const resolved = resolveAction(state, decision.action, decision.target, decision.creation);
@@ -154,7 +155,8 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 		moodDelta: effectiveMoodDelta,
 		needs: state.needs,
 		feelings: state.feelings,
-		whenChoosing
+		whenChoosing,
+		...(firstNoticed.length > 0 && { noticedTakings: firstNoticed.map(({ text, textDe }) => ({ text, textDe })) })
 	};
 	state.shortTermMemory = addShortTermMemory(state.shortTermMemory, entry);
 	appendFeedLog(entry);

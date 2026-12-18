@@ -14,12 +14,16 @@ export interface Exchange {
 	sign: { kind: SignKind; leftAtTick: number | null; foundAtTick: number | null } | null;
 	reaction: { tick: number; text: string; textDe: string } | null; // the first thought that knew of the sign
 	metAgainAtTicks: number[];
+	// The first thought chosen with the taken message in mind; missing for messages taken before this was kept.
+	noticed: { tick: number; text: string; textDe: string } | null;
+	// Set when N-0 meant to leave this behind but couldn't: why, as the world told it.
+	failed: { outcome: string; outcomeDe: string } | null;
 }
 
 // Enough of a message to recognise it in an outcome that only quotes its beginning.
 const RECOGNISABLE_LENGTH = 40;
 
-const wasWritten = (e: MemoryEntry) => e.action === "message" && !/^(An attempt|Reaches for)/.test(e.outcome);
+const failedToWrite = (e: MemoryEntry) => /^(An attempt|Reaches for)/.test(e.outcome);
 
 function signKindIn(outcome: string): SignKind | undefined {
 	return (Object.keys(SIGN_PERCEPTIONS) as SignKind[]).find((kind) => outcome.includes(SIGN_PERCEPTIONS[kind].en));
@@ -28,24 +32,29 @@ function signKindIn(outcome: string): SignKind | undefined {
 export function readConversation(state: NoviState): Exchange[] {
 	const { entries } = readFeedLog(null, Infinity);
 	const exchanges: Exchange[] = [];
-	const add = (tick: number, text: string, textDe: string) =>
-		exchanges.push({ id: String(tick), tick, text, textDe, isThere: false, takenAtTick: null, sign: null, reaction: null, metAgainAtTicks: [] });
+	const add = (tick: number, text: string, textDe: string, failed: Exchange["failed"] = null) =>
+		exchanges.push({ id: String(tick), tick, text, textDe, isThere: false, takenAtTick: null, sign: null, reaction: null, metAgainAtTicks: [], noticed: null, failed });
 
 	entries.forEach((e, i) => {
-		if (wasWritten(e)) {
-			add(e.tick, e.reason, e.reasonDe);
+		for (const taken of e.noticedTakings ?? []) {
+			const exchange = exchanges.findLast((x) => x.text === taken.text && x.failed === null && x.noticed === null);
+			if (exchange) exchange.noticed = { tick: e.tick, text: e.reason, textDe: e.reasonDe };
+		}
+		if (e.action === "message") {
+			if (failedToWrite(e)) add(e.tick, e.reason, e.reasonDe, { outcome: e.outcome, outcomeDe: e.outcomeDe });
+			else add(e.tick, e.reason, e.reasonDe);
 		} else if (e.action === "message-received") {
-			const taken = exchanges.findLast((x) => x.text === e.reason && x.takenAtTick === null);
+			const taken = exchanges.findLast((x) => x.failed === null && x.text === e.reason && x.takenAtTick === null);
 			if (taken) taken.takenAtTick = e.tick;
 		} else if (e.outcome.startsWith("Came upon a trace left earlier")) {
-			const found = exchanges.findLast((x) => e.outcome.includes(`"${x.text}"`));
+			const found = exchanges.findLast((x) => x.failed === null && e.outcome.includes(`"${x.text}"`));
 			const kind = signKindIn(e.outcome);
 			if (!found || !kind) return;
 			found.sign = { kind, leftAtTick: null, foundAtTick: e.tick };
 			const next = entries.slice(i + 1).find((n) => n.action !== "message-received");
 			if (next) found.reaction = { tick: next.tick, text: next.reason, textDe: next.reasonDe };
 		} else if (e.outcome.startsWith("Came upon the changed trace again")) {
-			exchanges.findLast((x) => e.outcome.includes(`"${x.text.slice(0, RECOGNISABLE_LENGTH)}`))?.metAgainAtTicks.push(e.tick);
+			exchanges.findLast((x) => x.failed === null && e.outcome.includes(`"${x.text.slice(0, RECOGNISABLE_LENGTH)}`))?.metAgainAtTicks.push(e.tick);
 		}
 	});
 

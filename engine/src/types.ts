@@ -53,6 +53,9 @@ export interface MemoryEntry {
 	feelings: Feelings;
 	// How N-0 was while choosing the action; missing in entries from before this was kept.
 	whenChoosing?: { needs: Needs; feelings: Feelings };
+	// Taken messages that were in N-0's mind for the first time while choosing this action. For the viewer
+	// only: the prompts pick their fields from a memory one by one and never pass this on.
+	noticedTakings?: { text: string; textDe: string }[];
 }
 
 // What one action actually did to N-0, once. null where a limit was hit, so the full effect couldn't show:
@@ -138,6 +141,8 @@ export interface PendingAcknowledgement {
 	text: string;
 	textDe: string;
 	sinceTick: number;
+	// Set once a decision has been made with it in mind.
+	noticed?: boolean;
 }
 
 export interface NoviState {
