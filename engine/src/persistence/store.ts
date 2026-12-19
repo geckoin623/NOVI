@@ -43,6 +43,9 @@ export function loadOrCreateState(): NoviState {
 		if (!parsed.creations) {
 			parsed.creations = [];
 		}
+		// Creations from before the world changed them on its own start out tended, so none fades for a past that had no such rule.
+		for (const c of parsed.creations) c.vitality ??= 1;
+		parsed.fadedAway ??= [];
 		// Nameless traces from before N-0 could make things that last.
 		delete (parsed as { zoneTraces?: unknown }).zoneTraces;
 		if (!parsed.messages) {
@@ -89,6 +92,7 @@ export function loadOrCreateState(): NoviState {
 		personality: [],
 		lastSleepAtTick: 0,
 		creations: [],
+		fadedAway: [],
 		messages: [],
 		pendingAcknowledgements: [],
 		messagesWrittenSinceLastSleep: 0,

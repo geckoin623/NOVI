@@ -8,15 +8,19 @@ const TEXT = {
 		none: "Nothing created yet.",
 		reshaped: "reshaped",
 		story: "Life story",
-		archive: "Dissolved",
-		events: { created: "came into being", shaped: "reshaped", met: "came upon again", dissolved: "dissolved" } as Record<CreationEventType, string>
+		archive: "Gone",
+		fading: "fading",
+		faint: "faint",
+		events: { created: "came into being", shaped: "reshaped", met: "came upon again", dissolved: "dissolved", changed: "changed on its own", faded: "faded away" } as Record<CreationEventType, string>
 	},
 	de: {
 		none: "Derzeit keine Gebilde.",
 		reshaped: "umgeformt",
 		story: "Lebensgeschichte",
-		archive: "Aufgelöst",
-		events: { created: "entstanden", shaped: "umgeformt", met: "wiedergefunden", dissolved: "aufgelöst" } as Record<CreationEventType, string>
+		archive: "Vergangen",
+		fading: "verblassend",
+		faint: "kaum noch da",
+		events: { created: "entstanden", shaped: "umgeformt", met: "wiedergefunden", dissolved: "aufgelöst", changed: "von selbst verändert", faded: "von selbst vergangen" } as Record<CreationEventType, string>
 	}
 };
 
@@ -34,13 +38,14 @@ function Story({ entries, lang, timeLabel }: { entries: CreationLogEntry[]; lang
 						<p className="creation-event">
 							{timeLabel(e.tick)} · {t.events[e.type]}
 						</p>
-						{/* Only these two moments gave it a new form; otherwise it would just repeat the one before. */}
-						{(e.type === "created" || e.type === "shaped") && (
+						{/* Only these moments gave it a new form; otherwise it would just repeat the one before. */}
+						{(e.type === "created" || e.type === "shaped" || e.type === "changed") && (
 							<p>
 								<span className="creation-name">{lang === "de" ? e.nameDe : e.name}</span>: {lang === "de" ? e.formDe : e.form}
 							</p>
 						)}
-						<p className="creation-thought">"{lang === "de" ? e.reasonDe : e.reason}"</p>
+						{/* What the world did on its own has no thought behind it. */}
+						{e.reason && <p className="creation-thought">"{lang === "de" ? e.reasonDe : e.reason}"</p>}
 					</li>
 				))}
 			</ol>
@@ -77,7 +82,9 @@ export function CreationsPanel({
 
 	const storyOf = (id: string) => log.filter((e) => e.creationId === id);
 	const alive = [...creations].sort((a, b) => b.lastShapedAtTick - a.lastShapedAtTick);
-	const dissolved = log.filter((e) => e.type === "dissolved").reverse();
+	const dissolved = log.filter((e) => e.type === "dissolved" || e.type === "faded").reverse();
+	// Same thresholds as the engine's vitalityWord, which is what N-0 sees.
+	const fadingLabel = (vitality = 1) => (vitality > 0.6 ? "" : vitality > 0.3 ? ` · ${t.fading}` : ` · ${t.faint}`);
 
 	return (
 		<>
@@ -93,6 +100,7 @@ export function CreationsPanel({
 						<p className="feed-stats">
 							{zoneName(c.zoneId)} · {timeLabel(c.createdAtTick)}
 							{c.timesShaped > 0 ? ` · ${c.timesShaped}× ${t.reshaped}` : ""}
+							{fadingLabel(c.vitality)}
 						</p>
 						<Story entries={storyOf(c.id)} lang={lang} timeLabel={timeLabel} />
 					</li>
@@ -110,7 +118,7 @@ export function CreationsPanel({
 								<p className="creation-name">{lang === "de" ? e.nameDe : e.name}</p>
 								<p>{lang === "de" ? e.formDe : e.form}</p>
 								<p className="feed-stats">
-									{zoneName(e.zoneId)} · {t.events.dissolved}: {timeLabel(e.tick)}
+									{zoneName(e.zoneId)} · {t.events[e.type]}: {timeLabel(e.tick)}
 								</p>
 								<Story entries={storyOf(e.creationId)} lang={lang} timeLabel={timeLabel} />
 							</li>

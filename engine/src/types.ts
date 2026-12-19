@@ -102,21 +102,34 @@ export interface Message {
 	sign?: Sign;
 }
 
-// Something N-0 made by expressing itself: it stays in its zone until N-0 reshapes or dissolves it.
+// Something N-0 made by expressing itself: it stays in its zone until N-0 dissolves it or it fades away.
 export interface Creation {
 	id: string;
 	zoneId: string;
 	name: string;
 	nameDe: string;
-	form: string; // what it is like, in N-0's own words
+	form: string; // what it is like, in N-0's own words, or as the world has changed it since
 	formDe: string;
 	createdAtTick: number;
 	lastShapedAtTick: number;
 	timesShaped: number;
 	lastMetAtTick: number; // last time N-0 made, reshaped or came upon it
+	// 1 while tended, falling each cycle N-0 leaves it untouched; at 0 it is gone (world/change.ts).
+	vitality: number;
+	// The world changed it while N-0 wasn't attending to it, and N-0 hasn't come upon it since.
+	changedSinceMet?: boolean;
 }
 
-export type CreationEventType = "created" | "shaped" | "met" | "dissolved";
+// A creation that faded away on its own. N-0 still remembers it where it was, until it comes upon the empty place.
+export interface FadedCreation {
+	id: string;
+	zoneId: string;
+	name: string;
+	nameDe: string;
+	fadedAtTick: number;
+}
+
+export type CreationEventType = "created" | "shaped" | "met" | "dissolved" | "changed" | "faded";
 
 // One moment in a creation's life, with the form it had right then.
 export interface CreationLogEntry {
@@ -158,6 +171,7 @@ export interface NoviState {
 	personality: PersonalityNote[];
 	lastSleepAtTick: number;
 	creations: Creation[];
+	fadedAway: FadedCreation[];
 	messages: Message[];
 	pendingAcknowledgements: PendingAcknowledgement[];
 	// Counts only successfully written messages since the last sleep — unlike state.messages.length,

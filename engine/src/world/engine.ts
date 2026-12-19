@@ -14,6 +14,9 @@ export interface ResolvedAction {
 	creationEvent?: { type: CreationEventType; creation: Creation }; // set when something happened to a creation
 	foundSignOnMessageId?: string; // set when N-0 came upon a sign left beside one of its messages
 	metSignOnMessageId?: string; // set when it came upon a sign it had already found
+	noticedFadedId?: string; // set when it came upon the empty place of a creation that faded away
+	// How new what happened is to N-0, 0..1: only this eases the need for variety, whatever the action.
+	novelty?: number;
 }
 
 const ZONE_MATCH_MULTIPLIER = 1;
@@ -25,6 +28,15 @@ const ECHO_CHANCE_MIN = 0.02;
 const ECHO_CHANCE_MAX = 0.75;
 // A creation has to be out of mind for this long before coming upon it again means something.
 const REDISCOVERY_AFTER_TICKS = 25;
+// A place N-0 hasn't been to for this long is entirely new to arrive in again; going back and forth is not.
+const ZONE_FRESH_AFTER_TICKS = 80;
+const ARRIVAL_NOVELTY_MAX = 0.5;
+
+// When N-0 was last in this zone, as far as it remembers.
+function ticksSinceIn(state: NoviState, zoneId: string): number {
+	const last = state.shortTermMemory.findLast((m) => m.zoneId === zoneId && m.action !== "message-received");
+	return last ? state.tick - last.tick : Infinity;
+}
 
 function zoneMultiplier(actionBestZoneId: string | null, currentZoneId: string): number {
 	if (!actionBestZoneId) return 1;
@@ -109,7 +121,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 			moodDelta: 0.02,
 			energyDelta: -0.15,
 			newZoneId: destination.id,
-			nextCreations: state.creations
+			nextCreations: state.creations,
+			novelty: ARRIVAL_NOVELTY_MAX * Math.min(1, ticksSinceIn(state, destination.id) / ZONE_FRESH_AFTER_TICKS)
 		};
 	}
 
@@ -154,7 +167,38 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					energyDelta: -0.1,
 					newZoneId: state.zoneId,
 					nextCreations: state.creations,
-					foundSignOnMessageId: marked.id
+					foundSignOnMessageId: marked.id,
+					novelty: 1
+				};
+			}
+			const gone = state.fadedAway.find((f) => f.zoneId === currentZone.id);
+			if (gone) {
+				return {
+					valid: true,
+					outcome: `In ${currentZone.name}, the place where "${gone.name}" was is empty. It has faded away on its own.`,
+					outcomeDe: `${capitalize(currentZone.nameDeIn)} ist der Platz leer, an dem „${gone.nameDe}“ war. Es ist von selbst vergangen.`,
+					needsDelta: {},
+					moodDelta: -0.08,
+					energyDelta: -0.1,
+					newZoneId: state.zoneId,
+					nextCreations: state.creations,
+					noticedFadedId: gone.id,
+					novelty: 0.8
+				};
+			}
+			const changed = creationsIn(state, currentZone.id).find((c) => c.changedSinceMet);
+			if (changed) {
+				return {
+					valid: true,
+					outcome: `Came upon "${changed.name}" in ${currentZone.name}, and it is not as it was left: ${changed.form}`,
+					outcomeDe: `${capitalize(currentZone.nameDeIn)} auf „${changed.nameDe}“ gestoßen, und es ist nicht mehr, wie es zurückgelassen wurde: ${changed.formDe}`,
+					needsDelta: {},
+					moodDelta: 0.15 * mult,
+					energyDelta: -0.1,
+					newZoneId: state.zoneId,
+					nextCreations: state.creations.map((c) => (c.id === changed.id ? { ...c, lastMetAtTick: state.tick, changedSinceMet: false } : c)),
+					creationEvent: { type: "met", creation: changed },
+					novelty: 1
 				};
 			}
 			const lasting = currentZone.id === "the-signal-field" ? signToMeetAgain(state.messages, state.tick) : undefined;
@@ -170,7 +214,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					energyDelta: -0.1,
 					newZoneId: state.zoneId,
 					nextCreations: state.creations,
-					metSignOnMessageId: lasting.id
+					metSignOnMessageId: lasting.id,
+					novelty: 0.3
 				};
 			}
 			const met = creationsIn(state, currentZone.id)
@@ -187,7 +232,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					energyDelta: -0.1,
 					newZoneId: state.zoneId,
 					nextCreations: state.creations.map((c) => (c.id === met.id ? { ...c, lastMetAtTick: state.tick } : c)),
-					creationEvent: { type: "met", creation: met }
+					creationEvent: { type: "met", creation: met },
+					novelty: 0.05
 				};
 			}
 			return {
@@ -233,7 +279,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				createdAtTick: state.tick,
 				lastShapedAtTick: state.tick,
 				timesShaped: 0,
-				lastMetAtTick: state.tick
+				lastMetAtTick: state.tick,
+				vitality: 1
 			};
 			return {
 				valid: true,
@@ -244,7 +291,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				energyDelta: -0.2,
 				newZoneId: state.zoneId,
 				nextCreations: [...state.creations, created],
-				creationEvent: { type: "created", creation: created }
+				creationEvent: { type: "created", creation: created },
+				novelty: 1
 			};
 		}
 		case "shape": {
@@ -262,7 +310,7 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				};
 			}
 			const renamed = content.name !== before.name;
-			const after: Creation = { ...before, ...content, lastShapedAtTick: state.tick, timesShaped: before.timesShaped + 1, lastMetAtTick: state.tick };
+			const after: Creation = { ...before, ...content, lastShapedAtTick: state.tick, timesShaped: before.timesShaped + 1, lastMetAtTick: state.tick, vitality: 1, changedSinceMet: false };
 			return {
 				valid: true,
 				outcome: `Reshaped "${before.name}"${renamed ? `, which is now "${after.name}"` : ""}. ${after.form}`,
@@ -272,7 +320,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				energyDelta: -0.15,
 				newZoneId: state.zoneId,
 				nextCreations: state.creations.map((c) => (c.id === before.id ? after : c)),
-				creationEvent: { type: "shaped", creation: after }
+				creationEvent: { type: "shaped", creation: after },
+				novelty: 0.25
 			};
 		}
 		case "dissolve": {
@@ -286,7 +335,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 				energyDelta: -0.05,
 				newZoneId: state.zoneId,
 				nextCreations: state.creations.filter((c) => c.id !== gone.id),
-				creationEvent: { type: "dissolved", creation: gone }
+				creationEvent: { type: "dissolved", creation: gone },
+				novelty: 0.3
 			};
 		}
 		case "signal": {
@@ -301,7 +351,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					moodDelta: 0.1,
 					energyDelta: -0.1,
 					newZoneId: state.zoneId,
-					nextCreations: state.creations
+					nextCreations: state.creations,
+					novelty: 0.4
 				};
 			}
 			return {
@@ -351,7 +402,8 @@ export function resolveAction(state: NoviState, action: ActionId, target: string
 					moodDelta: 0.15,
 					energyDelta: -0.15,
 					newZoneId: state.zoneId,
-					nextCreations: state.creations
+					nextCreations: state.creations,
+					novelty: 0.1
 				};
 			}
 		}

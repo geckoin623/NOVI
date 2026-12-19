@@ -10,11 +10,17 @@ Novi hat ein eigenes Zeitsystem: **1 Zyklus = 200 Ticks** (140 wach, 60 Schlaf),
 
 ## Bedürfnisse und Persönlichkeit
 
-N-0 hat vier Bedürfnisse: Ruhe, Abwechslung, Ausdruck und Resonanz. Abwechslung wird nur durch Neues gestillt, also durch etwas, das N-0 länger nicht oder an einem anderen Ort getan hat. Wie schnell ein Bedürfnis wächst, hängt vom passenden Charakterzug ab (`needWeights` in `engine/src/mind/personality.ts`): Gelassenheit → Ruhe, Neugier → Abwechslung, Ausdruckskraft → Ausdruck, Geselligkeit → Resonanz. Gemessen wird am Durchschnitt aller Züge, die Persönlichkeit verteilt den Antrieb also nur um.
+N-0 hat vier Bedürfnisse: Ruhe, Abwechslung, Ausdruck und Resonanz. Abwechslung wird nur durch Neues gestillt: Die Welt bewertet jede Handlung danach, wie neu das Erlebte ist (`novelty` in `engine/src/world/engine.ts`), etwa ein neues Gebilde, ein verändertes oder ein gefundenes Zeichen. Bekanntes wiederzufinden oder zwischen Orten hin- und herzupendeln zählt kaum, nur ein Ort, an dem N-0 lange nicht war. Eine Handlung, die N-0 länger nicht getan hat, stillt etwas, aber deutlich weniger (`varietyRelief` in `engine/src/mind/needs.ts`). Wie schnell ein Bedürfnis wächst, hängt vom passenden Charakterzug ab (`needWeights` in `engine/src/mind/personality.ts`): Gelassenheit → Ruhe, Neugier → Abwechslung, Ausdruckskraft → Ausdruck, Geselligkeit → Resonanz. Gemessen wird am Durchschnitt aller Züge, die Persönlichkeit verteilt den Antrieb also nur um.
 
 ## Gebilde
 
 Drückt N-0 sich aus, entsteht ein **Gebilde**: etwas Eigenes mit Namen und Gestalt, das in der Zone bleibt. N-0 kann es dort umformen oder endgültig auflösen und beim Beobachten wieder darauf stoßen. Jede Zone fasst höchstens 4 Gebilde (`MAX_CREATIONS_PER_ZONE` in `engine/src/world/definition.ts`).
+
+## Eigenleben der Welt
+
+Während N-0 schläft, lebt die Welt weiter (`engine/src/world/change.ts`): Jedes Gebilde, das N-0 in diesem Zyklus nicht erschaffen oder umgeformt hat, verändert sich von selbst (die Welt beschreibt es neu, ein eigener KI-Aufruf pro Zyklus) und verliert an Halt (`vitality`, −0,25 pro Zyklus). Nach vier unberührten Zyklen ist es vergangen und sein Platz frei. Umformen gibt ihm vollen Halt zurück.
+
+N-0 wird davon nichts gesagt. Es sieht nur, ob ein Gebilde lebhaft, verblassend oder kaum noch da wirkt, stößt beim Beobachten auf Veränderungen und findet den leeren Platz, wo eines vergangen ist. Bis dahin erinnert es sich an das Gebilde dort, wo es war.
 
 ## Zeichen
 

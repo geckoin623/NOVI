@@ -77,9 +77,10 @@ export interface Creation {
 	lastShapedAtTick: number;
 	timesShaped: number;
 	lastMetAtTick: number;
+	vitality?: number;
 }
 
-export type CreationEventType = "created" | "shaped" | "met" | "dissolved";
+export type CreationEventType = "created" | "shaped" | "met" | "dissolved" | "changed" | "faded";
 
 // One moment in a creation's life, with the form it had right then.
 export interface CreationLogEntry {

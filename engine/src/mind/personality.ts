@@ -11,7 +11,8 @@ const DECAY_PER_TICK = 0.003;
 const NEUTRAL = 0.5;
 
 const ACTION_TRAITS: Partial<Record<ActionId, PersonalityTraitKey[]>> = {
-	move: ["curiosity"],
+	// Going somewhere is only getting there; attending to what is there is what curiosity lives on.
+	move: [],
 	observe: ["curiosity"],
 	rest: ["calm"],
 	express: ["expressiveness"],

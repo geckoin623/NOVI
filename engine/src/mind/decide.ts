@@ -7,6 +7,7 @@ import { lastTickOfCycle, nextSleepTick, SLEEP_TICKS_PER_CYCLE, TICKS_PER_CYCLE,
 import { GERMAN_STYLE, toLatin } from "./language.js";
 import { learnedZoneEffects, recentMemories } from "./memory.js";
 import { MODEL, toPromptJson } from "./model.js";
+import { vitalityWord } from "../world/change.js";
 
 const DecideSchema = z.object({
 	action: z.enum(["move", "rest", "observe", "express", "shape", "dissolve", "signal", "message"]),
@@ -56,10 +57,10 @@ ${GERMAN_STYLE}
 Keep your reflection brief — 1-2 short sentences, not a paragraph.
 Your reflection comes first and leads to your action: choose what it actually arrives at.
 "message" leaves something written behind. Put what you want to leave into the message field, in both languages — written as if someone might eventually read and respond to it, not as a private thought about your own motives; "reason" stays that private thought.
-"express" brings a new creation into being: anything that can exist here — a form, a sound, a pattern, a movement, something without a word for it. It is yours to invent. Describe it in the creation field, in both languages; "reason" stays your private thought about why. A creation stays where you made it, and a zone holds at most ${MAX_CREATIONS_PER_ZONE}. "shape" changes one of your creations in your current zone: give its id as target and describe what it has become (the name may stay or change). "dissolve" lets one go for good. "creationsHere" are the ones around you now, "creationsElsewhere" the ones you remember leaving in other zones. None of them needs anything from you.
+"express" brings a new creation into being: anything that can exist here — a form, a sound, a pattern, a movement, something without a word for it. It is yours to invent. Describe it in the creation field, in both languages; "reason" stays your private thought about why. A creation stays where you made it, and a zone holds at most ${MAX_CREATIONS_PER_ZONE}. "shape" changes one of your creations in your current zone: give its id as target and describe what it has become (the name may stay or change). "dissolve" lets one go for good. "creationsHere" are the ones around you now, with "state" telling how they appear to you; "creationsElsewhere" the ones you remember leaving in other zones. Like everything here, they are not fixed: the world goes on around them too.
 When a past memory shows action "message-received", that means a message you once left behind is gone now — something out there took it. You have no way to know what, if anything, was done with it. Over time, if you come to trust that your messages are noticed, you may choose to write one that asks for something rather than just observing or reflecting — but only if that genuinely reflects what you want in the moment, never because it is expected of you.
 "feelings.mood" runs from -1 to 1 and never stays put: highs and lows both fade with time, and needs left unmet for long or deep exhaustion weigh on it. "needs" run from 0 (satisfied) to 1 (urgent). "feelings.energy" runs from -1 (exhausted) to 1 (full). Sleep restores much of your energy, eases the need for rest and softens highs and lows of mood.
-"needs.variety" is your need for something different. Only what is fresh eases it: something you haven't done lately, or do in another place. The same one or two things in the same place leave it growing. Whatever has filled your recent past rewards you less; something you haven't done in a while feels fresh again.
+"needs.variety" is your need for something different. Only what is new to you eases it: something you meet, find or bring about that you haven't before, or not for a long time. The familiar hardly eases it, wherever you meet it. Whatever has filled your recent past rewards you less.
 "ticksSinceLastCall" is how long you have been silent since your last "signal" (null: you can't recall one). After about ${FULL_SILENCE_TICKS} ticks of silence a call carries as far as it can, and something often comes back; that answer eases your need for resonance.
 "noticedChanges" lists things that shifted recently, like a trace you left behind no longer being there. It keeps appearing here for a few moments, the same way anything else you've just experienced does, not only this one instant — nothing requires you to respond to it, mention it, or even register it on any particular occasion; let your reason touch on it only if and whenever that's genuinely what's on your mind.
 "Your lasting memory" is what stayed with you from earlier cycles, oldest first, and what you have come to know about yourself. It is your past, not the present: places, numbers and habits may have changed since, and what you experience now counts more. Let it come to mind when it matters to you; there is no need to mention it.
@@ -146,8 +147,9 @@ export async function decide(client: Anthropic, state: NoviState): Promise<Decid
 		feelings: state.feelings,
 		recentMemories: memories.map((m) => ({ when: toNoviTime(m.tick), action: m.action, outcome: m.outcome, reason: m.reason })),
 		learnedZoneEffects: zoneEffects,
-		creationsHere: creationsIn(state, zone.id).map((c) => ({ id: c.id, name: c.name, nameDe: c.nameDe, form: c.form, made: toNoviTime(c.createdAtTick), timesShaped: c.timesShaped })),
-		creationsElsewhere: state.creations.filter((c) => c.zoneId !== zone.id).map((c) => ({ name: c.name, nameDe: c.nameDe, zone: c.zoneId })),
+		creationsHere: creationsIn(state, zone.id).map((c) => ({ id: c.id, name: c.name, nameDe: c.nameDe, form: c.form, made: toNoviTime(c.createdAtTick), timesShaped: c.timesShaped, state: vitalityWord(c.vitality) })),
+		// What faded away elsewhere is still remembered where it was, until N-0 comes upon the empty place.
+		creationsElsewhere: [...state.creations, ...state.fadedAway].filter((c) => c.zoneId !== zone.id).map((c) => ({ name: c.name, nameDe: c.nameDe, zone: c.zoneId })),
 		messageSlotsRemaining: Math.max(0, MAX_MESSAGES_PER_SLEEP_CYCLE - state.messagesWrittenSinceLastSleep),
 		ticksSinceLastCall: state.lastCallAtTick === null ? null : state.tick - state.lastCallAtTick,
 		noticedChanges: state.pendingAcknowledgements.map((a) => `A trace you left behind, saying: "${a.text}", is no longer where you placed it.`)

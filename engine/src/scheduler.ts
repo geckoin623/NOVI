@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { DecideResult, MemoryEntry, NoviState } from "./types.js";
+import type { Creation, DecideResult, MemoryEntry, NoviState } from "./types.js";
 import { resolveAction } from "./world/engine.js";
 import { RECENT_MEMORY_WINDOW } from "./world/definition.js";
 import { isSleepDue, lastTickOfCycle, toNoviTime } from "./world/time.js";
@@ -13,6 +13,7 @@ import { recoverFromSleep } from "./mind/recovery.js";
 import { saveState } from "./persistence/store.js";
 import { appendFeedLog } from "./persistence/feedLog.js";
 import { appendCreationLog } from "./persistence/creationLog.js";
+import { liveOn } from "./world/change.js";
 
 export interface SchedulerOptions {
 	tickIntervalSeconds: number;
@@ -92,6 +93,11 @@ function wake(state: NoviState): void {
 	saveState(state);
 }
 
+// What the world did to a creation on its own. No thought lies behind it, so the reason stays empty.
+function logWorldEvent(type: "changed" | "faded", c: Creation, tick: number): void {
+	appendCreationLog({ creationId: c.id, type, tick, zoneId: c.zoneId, name: c.name, nameDe: c.nameDe, form: c.form, formDe: c.formDe, reason: "", reasonDe: "" });
+}
+
 async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	const before = { tick: state.tick, needs: state.needs, feelings: state.feelings };
 	state.tick += 1;
@@ -129,7 +135,7 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 	const fresh = foundSign ? 1 : freshness(state.shortTermMemory, decision.action, resolved.newZoneId);
 	const effectiveMoodDelta = resolved.moodDelta > 0 ? resolved.moodDelta * noveltyFactor(familiar) : resolved.moodDelta;
 	// A failed attempt is no change of anything.
-	const needsDelta = resolved.valid ? { ...resolved.needsDelta, variety: -varietyRelief(fresh) } : resolved.needsDelta;
+	const needsDelta = resolved.valid ? { ...resolved.needsDelta, variety: -varietyRelief(foundSign ? 1 : (resolved.novelty ?? 0), fresh) } : resolved.needsDelta;
 
 	// Apply consequences
 	state.needs = applyNeedsDelta(state.needs, needsDelta);
@@ -181,6 +187,10 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 		state.messages = state.messages.map((m) => (m.id === resolved.foundSignOnMessageId && m.sign ? { ...m, sign: { ...m.sign, foundAtTick: state.tick } } : m));
 	}
 
+	if (resolved.noticedFadedId) {
+		state.fadedAway = state.fadedAway.filter((f) => f.id !== resolved.noticedFadedId);
+	}
+
 	if (resolved.metSignOnMessageId) {
 		state.messages = state.messages.map((m) =>
 			m.id === resolved.metSignOnMessageId && m.sign ? { ...m, sign: { ...m.sign, lastMetAtTick: state.tick, timesMetAgain: (m.sign.timesMetAgain ?? 0) + 1 } } : m
@@ -212,6 +222,16 @@ async function runTick(state: NoviState, client: Anthropic): Promise<void> {
 		state.longTermMemory = promoteToLongTerm(state.longTermMemory, sleepResult.promotedSummaries, state.tick);
 		if (sleepResult.personalityNote) {
 			state.personality = addPersonalityNote(state.personality, sleepResult.personalityNote, state.tick);
+		}
+		// While N-0 sleeps, the world goes on without it.
+		const before = state.creations;
+		const change = await liveOn(client, state, state.lastSleepAtTick);
+		state.creations = change.creations;
+		state.fadedAway = [...state.fadedAway, ...change.faded];
+		for (const c of change.changed) logWorldEvent("changed", c, state.tick);
+		for (const f of change.faded) logWorldEvent("faded", before.find((c) => c.id === f.id)!, state.tick);
+		if (change.changed.length + change.faded.length > 0) {
+			console.log(`[novi] the world changed ${change.changed.length} creations, ${change.faded.length} faded away.`);
 		}
 		state.lastSleepAtTick = state.tick;
 		state.messagesWrittenSinceLastSleep = 0;
